@@ -188,3 +188,33 @@
   font-size: 12px;
   padding: 4px 8px;
 }
+
+.googleConnect {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 16px;
+  background: color-mix(in srgb, var(--good) 5%, transparent);
+}
+
+.googleConnectHead {
+  margin-bottom: 10px;
+}
+
+.googleConnectTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.googleConnectHint {
+  font-size: 12px;
+  color: var(--ink-faint);
+  margin-top: 2px;
+}
+
+.googleConnectRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}

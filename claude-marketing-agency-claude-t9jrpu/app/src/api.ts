@@ -225,6 +225,14 @@ export const api = {
   ) => request<Connection>(`/connections/${id}`, { method: "PATCH", body: input }),
   deleteConnection: (id: number) =>
     request<{ deleted: unknown }>(`/connections/${id}`, { method: "DELETE" }),
+  // Start the live Google Ads OAuth flow. Returns the Google consent URL to
+  // redirect the browser to. Throws the server `{ error }` message on non-2xx
+  // (e.g. 501 when Google OAuth isn't configured on the server).
+  connectGoogle: (clientId: number, customerId: string) =>
+    request<{ url: string }>("/connections/google/start", {
+      method: "POST",
+      body: { clientId, customerId },
+    }),
 
   // ---- Chat ----
   chat: (clientId: number, message: string, history?: ChatMessage[]) =>

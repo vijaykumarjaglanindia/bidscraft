@@ -51,6 +51,8 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [googleCustomerId, setGoogleCustomerId] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const [notice, setNotice] = useState<
     { kind: "error" | "success" | "info"; text: string } | null
   >(null);
@@ -81,6 +83,76 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
       alive = false;
     };
   }, [clientId]);
+
+  // Handle the redirect back from Google's OAuth consent screen. The callback
+  // sends the browser to the app root with `?connected=google&status=...`.
+  // Surface the outcome, clear the query params so a refresh doesn't repeat it,
+  // and refresh the connections list on success so the new row appears.
+  useEffect(() => {
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return;
+    }
+    if (params.get("connected") !== "google") return;
+
+    const status = params.get("status");
+    const reason = params.get("reason");
+
+    if (status === "success") {
+      setNotice({
+        kind: "success",
+        text: "Google Ads account connected — live search-terms data will be used on the next run.",
+      });
+      void reload();
+    } else {
+      setNotice({
+        kind: "error",
+        text: reason
+          ? `Google Ads connection failed: ${reason}`
+          : "Google Ads connection failed. Please try again.",
+      });
+    }
+
+    try {
+      params.delete("connected");
+      params.delete("status");
+      params.delete("reason");
+      const search = params.toString();
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + (search ? `?${search}` : "") + window.location.hash,
+      );
+    } catch {
+      /* ignore history failures */
+    }
+  }, [reload]);
+
+  async function connectGoogle() {
+    const digits = googleCustomerId.replace(/\D/g, "");
+    setNotice(null);
+    if (!digits) {
+      setNotice({
+        kind: "error",
+        text: "Enter your Google Ads account ID (digits only) first.",
+      });
+      return;
+    }
+    setConnecting(true);
+    try {
+      const { url } = await api.connectGoogle(clientId, digits);
+      // Redirect the whole page to Google's consent screen.
+      window.location.href = url;
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof ApiError ? err.message : String(err),
+      });
+      setConnecting(false);
+    }
+  }
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -161,6 +233,43 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
           <Notice kind={notice.kind}>{notice.text}</Notice>
         </div>
       ) : null}
+
+      <div className={styles.googleConnect}>
+        <div className={styles.googleConnectHead}>
+          <div className={styles.googleConnectTitle}>
+            Connect Google Ads (live read)
+          </div>
+          <div className={styles.googleConnectHint}>
+            Link a Google Ads account to pull live search-terms data on each run.
+          </div>
+        </div>
+        <div className={styles.googleConnectRow}>
+          <Field
+            label="Google Ads account ID, digits only, e.g. 1234567890"
+            htmlFor="google-customer-id"
+          >
+            <input
+              id="google-customer-id"
+              className={styles.cronInput}
+              value={googleCustomerId}
+              spellCheck={false}
+              inputMode="numeric"
+              placeholder="1234567890"
+              onChange={(e) => setGoogleCustomerId(e.target.value)}
+              disabled={connecting}
+            />
+          </Field>
+          <button
+            type="button"
+            className="primary"
+            disabled={connecting}
+            onClick={() => void connectGoogle()}
+          >
+            {connecting ? <Spinner /> : null}
+            {connecting ? "Connecting…" : "Connect with Google"}
+          </button>
+        </div>
+      </div>
 
       <div className={styles.tableWrap}>
         <table>
