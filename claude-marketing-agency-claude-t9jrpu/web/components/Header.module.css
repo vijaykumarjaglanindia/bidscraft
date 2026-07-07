@@ -2,8 +2,9 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--ground) 88%, transparent);
-  backdrop-filter: saturate(180%) blur(10px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--line);
 }
 
@@ -17,6 +18,7 @@
 .brand {
   text-decoration: none;
   flex-shrink: 0;
+  border-radius: 8px;
 }
 .brand:hover {
   text-decoration: none;
@@ -25,17 +27,18 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.15rem;
   margin-left: 0.75rem;
 }
 
 .link {
   color: var(--ink-soft);
-  font-size: 0.94rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 550;
   padding: 0.45rem 0.7rem;
   border-radius: 8px;
   text-decoration: none;
+  transition: color 0.14s ease, background 0.14s ease;
 }
 .link:hover {
   color: var(--ink);
@@ -46,19 +49,21 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   margin-left: auto;
 }
 
 .signin {
   color: var(--ink);
-  font-weight: 600;
-  font-size: 0.94rem;
+  font-weight: 550;
+  font-size: 0.92rem;
   padding: 0.5rem 0.6rem;
+  border-radius: 8px;
   text-decoration: none;
 }
 .signin:hover {
-  text-decoration: underline;
+  text-decoration: none;
+  background: var(--surface-2);
 }
 
 @media (max-width: 900px) {

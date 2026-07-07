@@ -8,24 +8,43 @@
 }
 
 .head {
-  max-width: 60ch;
-  margin-bottom: 2.5rem;
+  display: flex;
+  gap: 1.1rem;
+  max-width: 64ch;
+  margin-bottom: 2.6rem;
+}
+
+/* Amber instrument rail, echoing the dashboard's section headers. */
+.rail {
+  flex: 0 0 auto;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  margin-top: 0.4rem;
+  align-self: stretch;
+  min-height: 2.6rem;
+}
+
+.headBody {
+  min-width: 0;
 }
 
 .center {
+  flex-direction: column;
   margin-inline: auto;
   text-align: center;
+  align-items: center;
 }
 .center .intro {
   margin-inline: auto;
 }
 
 .title {
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.55rem;
 }
 
 .intro {
   color: var(--ink-soft);
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   max-width: 58ch;
 }

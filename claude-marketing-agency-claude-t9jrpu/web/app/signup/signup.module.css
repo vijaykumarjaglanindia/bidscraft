@@ -1,15 +1,38 @@
 .wrap {
   padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 5rem);
+  position: relative;
+}
+.wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--line) 50%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--line) 50%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 44px 44px;
+  mask-image: radial-gradient(80% 55% at 50% 0%, #000, transparent 70%);
+  -webkit-mask-image: radial-gradient(80% 55% at 50% 0%, #000, transparent 70%);
+  opacity: 0.5;
+  pointer-events: none;
 }
 .shell {
+  position: relative;
   max-width: 30rem;
   margin-inline: auto;
 }
 .eyebrow {
+  display: inline-block;
   font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.16em;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--accent);
   margin: 0 0 0.9rem;
@@ -19,7 +42,7 @@
 }
 .lede {
   color: var(--ink-soft);
-  margin-bottom: 1.6rem;
+  margin-bottom: 1.4rem;
 }
 
 .planTag {
@@ -27,13 +50,13 @@
   align-items: baseline;
   gap: 0.5rem;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
+  font-size: 0.76rem;
+  border: 1px solid color-mix(in srgb, var(--accent-fill) 40%, var(--line));
+  background: var(--accent-tint);
   border-radius: 999px;
-  padding: 0.35rem 0.85rem;
+  padding: 0.4rem 0.9rem;
   color: var(--ink);
-  margin-bottom: 1.4rem;
+  margin-bottom: 1.5rem;
 }
 .planTag b {
   color: var(--ink);
@@ -45,9 +68,9 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-soft);
-  padding: clamp(1.4rem, 4vw, 2rem);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  padding: clamp(1.5rem, 4vw, 2rem);
 }
 
 .form {
@@ -59,27 +82,37 @@
   gap: 0.4rem;
 }
 .label {
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-faint);
 }
 .optional {
   color: var(--ink-faint);
   font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .input {
   width: 100%;
   font: inherit;
   font-size: 1rem;
   color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0.7rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  padding: 0.72rem 0.85rem;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.input:focus-visible {
-  outline: 3px solid var(--accent-fill);
-  outline-offset: 1px;
+.input:hover:not(:focus) {
+  border-color: var(--ink-faint);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent-fill);
+  box-shadow: 0 0 0 3px var(--accent-tint);
 }
 .inputError {
   border-color: #d64545;
@@ -96,7 +129,7 @@
 .formError {
   background: color-mix(in srgb, #d64545 12%, var(--surface));
   border: 1px solid color-mix(in srgb, #d64545 40%, var(--line));
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-sm);
   padding: 0.7rem 0.85rem;
   color: var(--ink);
   font-size: 0.9rem;
@@ -112,7 +145,7 @@
 }
 
 .foot {
-  margin: 1.2rem 0 0;
+  margin: 1.3rem 0 0;
   font-size: 0.9rem;
   color: var(--ink-soft);
   text-align: center;
@@ -120,7 +153,9 @@
 
 .terms {
   margin: 1rem 0 0;
-  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.5;
   color: var(--ink-faint);
   text-align: center;
 }
@@ -136,7 +171,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--good) 18%, var(--surface));
+  background: color-mix(in srgb, var(--good) 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--good) 34%, var(--line));
   color: var(--good);
   margin-bottom: 1.1rem;
 }

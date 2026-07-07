@@ -11,29 +11,32 @@
   padding: 1.6rem;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
   text-decoration: none;
-  transition: border-color 0.15s ease, transform 0.12s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    transform 0.12s ease;
 }
 .post:hover {
   text-decoration: none;
-  border-color: var(--accent-fill);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }
 
 .meta {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
   color: var(--ink-faint);
   white-space: nowrap;
 }
 
 .postTitle {
   margin: 0 0 0.4rem;
-  font-size: 1.3rem;
+  font-size: 1.28rem;
   color: var(--ink);
+  transition: color 0.14s ease;
 }
 .post:hover .postTitle {
   color: var(--accent);
@@ -41,12 +44,15 @@
 .postDesc {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 0.98rem;
+  font-size: 0.97rem;
+  line-height: 1.55;
 }
 .readmore {
-  margin-top: 0.7rem;
+  display: inline-block;
+  margin-top: 0.8rem;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
   color: var(--accent);
 }
 
@@ -55,21 +61,39 @@
   padding-block: clamp(2.5rem, 6vw, 4rem);
 }
 .articleHead {
-  max-width: 70ch;
+  max-width: 68ch;
   margin-bottom: 2.5rem;
+  padding-bottom: 1.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.articleHead h1 {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  margin-bottom: 0.9rem;
 }
 .articleMeta {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.05em;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
   color: var(--ink-faint);
   display: flex;
   gap: 0.75rem;
   flex-wrap: wrap;
   margin-bottom: 1rem;
 }
+.articleMeta a:hover {
+  color: var(--ink);
+}
 .articleBody {
-  max-width: 70ch;
+  max-width: 68ch;
+}
+.articleBody :first-child {
+  margin-top: 0;
+}
+/* Lead paragraph gets a touch more presence. */
+.articleBody > p:first-of-type {
+  font-size: 1.18rem;
+  line-height: 1.7;
+  color: var(--ink);
 }
 
 .related {
@@ -84,9 +108,12 @@
 .relLink {
   max-width: 45%;
 }
+.relLink a {
+  font-weight: 600;
+}
 .relLabel {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--ink-faint);
@@ -102,5 +129,8 @@
   .post {
     grid-template-columns: 1fr;
     gap: 0.5rem;
+  }
+  .relLink {
+    max-width: 100%;
   }
 }

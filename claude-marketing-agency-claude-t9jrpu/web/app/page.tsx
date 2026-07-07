@@ -24,10 +24,20 @@ export const metadata: Metadata = pageMetadata({
   path: "/",
 });
 
-const QUEUE = [
-  { icon: "AD", label: "Pause 3 wasteful search terms", meta: "Google Ads · saves ~$240/wk" },
-  { icon: "SEO", label: "Publish blog draft: AI visibility", meta: "SEO · 1,240 words, ready" },
-  { icon: "AD", label: "New Meta creative — 4 variations", meta: "Meta · awaiting review" },
+// Live-console readouts (decorative — the product's own instrument panel).
+const READOUTS = [
+  { label: "Wasted spend cut", value: "$1,240", tone: "good" as const },
+  { label: "Actions queued", value: "7", tone: "accent" as const },
+  { label: "Credits", value: "418", tone: "plain" as const },
+];
+
+// Roster of autopilot roles, each with a live status.
+const ROSTER = [
+  { role: "Media-buyer audit", status: "RUNNING" as const },
+  { role: "Search-terms mining", status: "DONE" as const },
+  { role: "Ad-creative writer", status: "DONE" as const },
+  { role: "SEO page generator", status: "QUEUED" as const },
+  { role: "Backlink prospector", status: "QUEUED" as const },
 ];
 
 const homeFaqs = FAQS.slice(0, 5);
@@ -40,7 +50,7 @@ export default function HomePage() {
       {/* Hero */}
       <section className={styles.hero} aria-labelledby="hero-title">
         <div className={`container ${styles.heroGrid}`}>
-          <div>
+          <div className={styles.heroCopy}>
             <span className={styles.status}>
               <span className={styles.statusDot} aria-hidden="true" />
               Autopilot engaged
@@ -55,10 +65,10 @@ export default function HomePage() {
             </p>
             <p className={styles.trust}>{TRUST_LINE}</p>
             <div className={styles.heroCtas}>
-              <Link href="/signup?plan=pro" className="btn btn-primary">
+              <Link href="/signup?plan=pro" className="btn btn-primary btn-lg">
                 Start free trial
               </Link>
-              <Link href="/how-it-works" className="btn btn-secondary">
+              <Link href="/how-it-works" className="btn btn-secondary btn-lg">
                 See how it works
               </Link>
             </div>
@@ -68,22 +78,47 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* Flight-deck approval queue visual */}
-          <div className={styles.panel} aria-hidden="true">
-            <div className={styles.panelHead}>
-              <span className={styles.panelTitle}>Approval queue</span>
-              <span className={styles.panelTitle}>3 pending</span>
+          {/* Live autopilot console — the product's own instrument panel. */}
+          <div className={styles.console} aria-hidden="true">
+            <div className={styles.consoleGlow} />
+            <div className={styles.consoleBar}>
+              <span className={styles.consoleTitle}>
+                <span className={styles.consoleMark}>◇</span> Autopilot · Live
+              </span>
+              <span className={styles.lamp}>
+                <span className={styles.lampDot} /> Engaged
+              </span>
             </div>
-            <div className={styles.queue}>
-              {QUEUE.map((q) => (
-                <div key={q.label} className={styles.queueItem}>
-                  <span className={styles.queueIcon}>{q.icon}</span>
-                  <span className={styles.queueBody}>
-                    <span className={styles.queueLabel}>{q.label}</span>
-                    <br />
-                    <span className={styles.queueMeta}>{q.meta}</span>
+
+            <div className={styles.readouts}>
+              {READOUTS.map((r) => (
+                <div key={r.label} className={styles.readout}>
+                  <span className={styles.readoutLabel}>{r.label}</span>
+                  <span
+                    className={`${styles.readoutValue} ${styles[r.tone]} tabnum`}
+                  >
+                    {r.value}
                   </span>
-                  <span className={styles.approve}>Approve</span>
+                </div>
+              ))}
+            </div>
+
+            <div className={styles.roster}>
+              <div className={styles.scan} />
+              <div className={styles.rosterHead}>
+                <span>Roles</span>
+                <span>1 running · 2 queued</span>
+              </div>
+              {ROSTER.map((row) => (
+                <div key={row.role} className={styles.rosterRow}>
+                  <span className={styles.rosterRole}>{row.role}</span>
+                  <span
+                    className={`${styles.rosterStatus} ${
+                      styles[`st${row.status}`]
+                    }`}
+                  >
+                    {row.status}
+                  </span>
                 </div>
               ))}
             </div>

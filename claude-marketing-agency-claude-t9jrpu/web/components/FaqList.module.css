@@ -1,15 +1,22 @@
 .list {
   display: grid;
-  gap: 0.75rem;
-  max-width: 780px;
+  gap: 0.7rem;
+  max-width: 800px;
 }
 
 .item {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0 1.25rem;
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--r);
+  padding: 0 1.3rem;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease;
+}
+.item:hover {
+  border-color: var(--line-strong);
+}
+.item[open] {
+  border-color: color-mix(in srgb, var(--accent-fill) 45%, var(--line));
 }
 
 .q {
@@ -19,10 +26,10 @@
   gap: 1rem;
   cursor: pointer;
   list-style: none;
-  padding: 1.1rem 0;
-  font-weight: 700;
+  padding: 1.15rem 0;
+  font-weight: 650;
   color: var(--ink);
-  font-size: 1.02rem;
+  font-size: 1.0rem;
 }
 .q::-webkit-details-marker {
   display: none;
@@ -60,12 +67,13 @@
 }
 
 .a {
-  padding: 0 0 1.2rem;
+  padding: 0 0 1.25rem;
   border-top: 1px solid var(--line);
 }
 .a p {
   margin: 1rem 0 0;
   color: var(--ink-soft);
+  line-height: 1.65;
 }
 
 @media (prefers-reduced-motion: reduce) {

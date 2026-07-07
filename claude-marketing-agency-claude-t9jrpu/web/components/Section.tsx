@@ -12,7 +12,7 @@ type Props = {
   as?: "section" | "div";
 };
 
-/** Consistent vertical rhythm + optional section header. */
+/** Consistent vertical rhythm + optional section header with an amber rail. */
 export default function Section({
   children,
   eyebrow,
@@ -31,9 +31,12 @@ export default function Section({
       <div className="container">
         {(eyebrow || title || intro) && (
           <div className={`${styles.head} ${center ? styles.center : ""}`}>
-            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            {title && <h2 className={styles.title}>{title}</h2>}
-            {intro && <div className={styles.intro}>{intro}</div>}
+            {!center && <span className={styles.rail} aria-hidden="true" />}
+            <div className={styles.headBody}>
+              {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+              {title && <h2 className={styles.title}>{title}</h2>}
+              {intro && <div className={styles.intro}>{intro}</div>}
+            </div>
           </div>
         )}
         {children}

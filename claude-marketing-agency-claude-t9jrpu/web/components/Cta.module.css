@@ -3,18 +3,40 @@
 }
 
 .card {
-  background: linear-gradient(
-    135deg,
-    var(--surface) 0%,
-    color-mix(in srgb, var(--accent-fill) 10%, var(--surface)) 100%
-  );
+  position: relative;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: clamp(1.8rem, 4vw, 3rem);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  padding: clamp(1.8rem, 4vw, 2.75rem);
+  overflow: hidden;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent-fill);
+}
+.card::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  right: -10%;
+  width: 45%;
+  height: 160%;
+  background: radial-gradient(
+    closest-side,
+    var(--accent-tint),
+    transparent
+  );
+  pointer-events: none;
 }
 
 .grid {
+  position: relative;
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 2rem;
@@ -26,9 +48,10 @@
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
+  font-weight: 600;
   color: var(--good);
   margin-bottom: 0.9rem;
 }
@@ -47,10 +70,10 @@
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 10px color-mix(in srgb, var(--good) 0%, transparent);
+    box-shadow: 0 0 0 10px transparent;
   }
   100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 0%, transparent);
+    box-shadow: 0 0 0 0 transparent;
   }
 }
 
@@ -61,7 +84,7 @@
 }
 
 .title {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
   margin-bottom: 0.5rem;
 }
 

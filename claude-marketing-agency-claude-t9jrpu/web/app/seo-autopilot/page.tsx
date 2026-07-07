@@ -5,6 +5,12 @@ import Cta from "@/components/Cta";
 import JsonLd from "@/components/JsonLd";
 import { pageMetadata } from "@/lib/metadata";
 import { breadcrumbLd } from "@/lib/jsonld";
+import {
+  AuditIcon,
+  ContentIcon,
+  LinkIcon,
+  VisibilityIcon,
+} from "@/components/Icons";
 import shared from "../shared.module.css";
 
 export const metadata: Metadata = pageMetadata({
@@ -16,24 +22,42 @@ export const metadata: Metadata = pageMetadata({
 
 const CAPABILITIES = [
   {
-    icon: "TA",
+    Icon: AuditIcon,
     title: "Technical & on-page audits",
     body: "Crawls your key pages and flags indexation, speed, meta and schema issues — prioritized by impact and effort so the fixes that matter ship first.",
   },
   {
-    icon: "BL",
+    Icon: ContentIcon,
     title: "AI content generation",
     body: "Researches a target topic live and produces full, SEO-structured blog drafts — title, meta, outline, body and internal-link suggestions — ready for your review.",
   },
   {
-    icon: "LK",
+    Icon: LinkIcon,
     title: "Backlink prospecting",
     body: "Finds relevant, reachable link opportunities — directories, resource pages, partners, digital-PR angles — with contact paths and tailored outreach drafts.",
   },
   {
-    icon: "AI",
+    Icon: VisibilityIcon,
     title: "AI visibility",
     body: "Tracks how your brand shows up inside AI answer engines like ChatGPT and Perplexity, and recommends the content and schema changes that make you more citable.",
+  },
+];
+
+const SEO_QUEUE = [
+  {
+    chan: "SEO",
+    label: "Publish blog draft: “AI visibility in 2026”",
+    meta: "1,240 words · schema attached",
+  },
+  {
+    chan: "TECH",
+    label: "Fix 12 pages missing meta descriptions",
+    meta: "on-page · reversible",
+  },
+  {
+    chan: "LINK",
+    label: "Outreach: 8 resource-page prospects",
+    meta: "DA 44–61 · drafts ready",
   },
 ];
 
@@ -85,11 +109,13 @@ export default function SeoPage() {
         intro="Each role is a specialist. Together they keep the recurring work moving so your backlog stops growing."
       >
         <div className={shared.featureGrid}>
-          {CAPABILITIES.map((c) => (
-            <div key={c.title} className={shared.feature}>
-              <span className={shared.featureIcon}>{c.icon}</span>
-              <h3>{c.title}</h3>
-              <p>{c.body}</p>
+          {CAPABILITIES.map(({ Icon, title, body }) => (
+            <div key={title} className={shared.feature}>
+              <span className={shared.featureIcon}>
+                <Icon />
+              </span>
+              <h3>{title}</h3>
+              <p>{body}</p>
             </div>
           ))}
         </div>
@@ -117,6 +143,45 @@ export default function SeoPage() {
       </Section>
 
       <Section
+        eyebrow="The approval queue"
+        title="Every page and link waits for your tap"
+        intro="High volume, zero autonomy. The autopilot drafts pages, fixes and outreach — then queues each one with its reasoning. Nothing publishes until you approve it."
+      >
+        <div className={shared.splitMock}>
+          <div className={shared.prose}>
+            <p>
+              A month of SEO work lands as a reviewable feed, not a black box.
+              Each item shows what changed, why it matters and the expected
+              impact — so approving is a judgment call, not a leap of faith. Every
+              approved change stays logged and reversible.
+            </p>
+            <p style={{ marginBottom: 0 }}>
+              <Link href="/how-it-works">See the full safety model →</Link>
+            </p>
+          </div>
+          <div className={shared.queueMock} aria-hidden="true">
+            <div className={shared.queueMockHead}>
+              <span>Approval queue</span>
+              <span className={shared.queueMockPending}>3 pending</span>
+            </div>
+            <div className={shared.queueList}>
+              {SEO_QUEUE.map((q) => (
+                <div key={q.label} className={shared.queueItem}>
+                  <span className={shared.queueChan}>{q.chan}</span>
+                  <span className={shared.queueBody}>
+                    <span className={shared.queueLabel}>{q.label}</span>
+                    <span className={shared.queueMeta}>{q.meta}</span>
+                  </span>
+                  <span className={shared.queueApprove}>Approve</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        tone="muted"
         eyebrow="AI visibility"
         title="Get cited by the answer engines"
         intro="Search is shifting from blue links to synthesized answers. SEO Autopilot measures how you show up in AI assistants and closes the gap."

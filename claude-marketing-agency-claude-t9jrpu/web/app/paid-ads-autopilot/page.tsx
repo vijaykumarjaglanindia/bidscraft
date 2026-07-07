@@ -51,6 +51,24 @@ const ROLES = [
 
 const CHANNELS = ["Google Ads", "Meta", "TikTok", "LinkedIn", "& more"];
 
+const PAID_QUEUE = [
+  {
+    chan: "GADS",
+    label: "Pause 3 wasteful search terms",
+    meta: "saves ~$240/wk · low risk",
+  },
+  {
+    chan: "META",
+    label: "New creative — 4 variations",
+    meta: "awaiting review · medium risk",
+  },
+  {
+    chan: "GADS",
+    label: "Shift $600 budget to top ad group",
+    meta: "expected +12% ROAS · flagged",
+  },
+];
+
 export default function PaidAdsPage() {
   return (
     <>
@@ -136,9 +154,48 @@ export default function PaidAdsPage() {
       </Section>
 
       <Section
+        eyebrow="The approval queue"
+        title="Every change waits for your tap"
+        intro="An AI that can spend money needs a human on the trigger. Each proposed change lands in your queue with the channel, expected impact and risk tier attached."
+      >
+        <div className={shared.splitMock}>
+          <div className={shared.prose}>
+            <p>
+              Audits, negatives, bid moves and creative all arrive as reviewable
+              items — never silent live changes. Low-risk tweaks are one tap;
+              larger budget moves are flagged and never bundled. Every approved
+              action is logged and reversible.
+            </p>
+            <p style={{ marginBottom: 0 }}>
+              <Link href="/how-it-works">See the full safety model →</Link>
+            </p>
+          </div>
+          <div className={shared.queueMock} aria-hidden="true">
+            <div className={shared.queueMockHead}>
+              <span>Approval queue</span>
+              <span className={shared.queueMockPending}>3 pending</span>
+            </div>
+            <div className={shared.queueList}>
+              {PAID_QUEUE.map((q) => (
+                <div key={q.label} className={shared.queueItem}>
+                  <span className={shared.queueChan}>{q.chan}</span>
+                  <span className={shared.queueBody}>
+                    <span className={shared.queueLabel}>{q.label}</span>
+                    <span className={shared.queueMeta}>{q.meta}</span>
+                  </span>
+                  <span className={shared.queueApprove}>Approve</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        tone="muted"
         eyebrow="Safety model"
         title="Nothing goes live without you"
-        intro="An AI that can spend money needs a human on the trigger. That's the core design of Paid Ads Autopilot."
+        intro="Every optimization moves through the same three stages — the AI proposes, you approve, and anything can be reversed."
       >
         <div className={shared.safety}>
           <div className={shared.tier}>

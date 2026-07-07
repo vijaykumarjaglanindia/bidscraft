@@ -27,10 +27,17 @@ export default function PricingCards({ plans = PLANS }: { plans?: Plan[] }) {
           {plan.note && (
             <span className={styles.note}>{plan.note}</span>
           )}
-          <h3 className={styles.name}>{plan.name}</h3>
+          <div className={styles.nameRow}>
+            <h3 className={styles.name}>{plan.name}</h3>
+            {plan.featured && (
+              <span className={styles.trial}>7-day free trial</span>
+            )}
+          </div>
           <p className={styles.priceRow}>
             <span className={`${styles.price} mono tabnum`}>{plan.price}</span>
-            {plan.period && <span className={styles.period}>{plan.period}</span>}
+            {plan.period && (
+              <span className={`${styles.period} mono`}>{plan.period}</span>
+            )}
           </p>
           <p className={styles.billing}>{plan.billing}</p>
           <p className={styles.blurb}>{plan.blurb}</p>
