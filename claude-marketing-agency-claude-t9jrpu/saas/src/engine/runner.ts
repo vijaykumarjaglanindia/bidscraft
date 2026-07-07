@@ -3,6 +3,8 @@ import { desc, eq, and, gte } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
 import { creditsForUsage, debitCredits } from "../billing/credits.js";
+import { readSearchTermsCsv } from "../integrations/googleAds.js";
+import { decryptSecret } from "../integrations/crypto.js";
 
 // Uses ANTHROPIC_API_KEY when set; otherwise falls back to Replit AI
 // Integrations credentials (AI_INTEGRATIONS_ANTHROPIC_*) when available.
@@ -165,6 +167,49 @@ export async function runRole(role: RoleDef, clientId: number) {
         .limit(5)
     : [];
 
+  // Pull live Google Ads data when the client has a connected account, so
+  // data-driven roles don't depend on CSV uploads. Best-effort — on any failure
+  // we fall back to whatever was uploaded.
+  const liveDatasets: { kind: string; filename: string; content: string }[] = [];
+  if (role.needsAdData) {
+    const [gconn] = await db
+      .select()
+      .from(schema.connections)
+      .where(
+        and(
+          eq(schema.connections.clientId, clientId),
+          eq(schema.connections.provider, "google_ads"),
+        ),
+      );
+    if (gconn?.refreshTokenEnc && (gconn.status === "read_only" || gconn.status === "write_enabled")) {
+      try {
+        const refresh = decryptSecret(gconn.refreshTokenEnc);
+        const csv = await readSearchTermsCsv(
+          {
+            id: gconn.id,
+            provider: gconn.provider,
+            status: gconn.status,
+            externalAccountId: gconn.externalAccountId,
+          },
+          refresh,
+        );
+        if (csv) {
+          liveDatasets.push({
+            kind: "search_terms",
+            filename: `google-ads-live (customer ${gconn.externalAccountId})`,
+            content: csv,
+          });
+        }
+      } catch (err) {
+        console.error(
+          `[runner] live Google Ads read failed for client ${clientId}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+  }
+  const allDatasets = [...liveDatasets, ...datasets];
+
   // Weekly summary synthesizes the last 7 days of other reports.
   const recentReports =
     role.key === "weekly-summary"
@@ -194,7 +239,7 @@ export async function runRole(role: RoleDef, clientId: number) {
     thinking: { type: "adaptive" },
     system: RUNNER_SYSTEM,
     messages: [
-      { role: "user", content: buildUserPrompt(role, c, datasets, recentReports) },
+      { role: "user", content: buildUserPrompt(role, c, allDatasets, recentReports) },
     ],
     ...(tools ? { tools } : {}),
   });

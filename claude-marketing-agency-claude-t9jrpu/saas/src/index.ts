@@ -7,6 +7,7 @@ import { api } from "./routes/api.js";
 import { auth } from "./routes/auth.js";
 import { billing, billingWebhook } from "./routes/billing.js";
 import { connections } from "./routes/connections.js";
+import { oauthConnect, googleOAuthCallback } from "./routes/oauth.js";
 import { requireAuth } from "./auth/authorize.js";
 import { reloadSchedules } from "./engine/scheduler.js";
 
@@ -47,6 +48,9 @@ app.use(express.json({ limit: "5mb" }));
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
+// Public OAuth callback (Google redirects the browser here after consent).
+app.get("/oauth/google/callback", googleOAuthCallback);
+
 // Customer-facing surfaces (JWT user auth, guarded inside each router):
 app.use("/auth", auth);
 app.use("/billing", billing);
@@ -55,6 +59,7 @@ app.use("/billing", billing);
 // (user JWT). Each route scopes data to the caller's account (see routes).
 app.use("/api", requireAuth, api);
 app.use("/api", requireAuth, connections);
+app.use("/api", requireAuth, oauthConnect);
 
 app.use(express.static(path.join(here, "..", "public")));
 
