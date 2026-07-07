@@ -3,7 +3,18 @@ import { desc, eq, and, gte } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
 
-const client = new Anthropic(); // ANTHROPIC_API_KEY or ant auth profile
+// Uses ANTHROPIC_API_KEY when set; otherwise falls back to Replit AI
+// Integrations credentials (AI_INTEGRATIONS_ANTHROPIC_*) when available.
+const client = new Anthropic(
+  process.env.ANTHROPIC_API_KEY
+    ? {}
+    : {
+        // placeholder keeps the server booting when no key is set yet;
+        // role runs will fail with a clear auth error until one is provided
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ?? "not-configured",
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      },
+);
 
 const MODEL = "claude-opus-4-8";
 
