@@ -10,21 +10,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Friendly labels for the plans the pricing CTAs can hand off. */
-const PLAN_LABELS: Record<string, string> = {
-  trying: "Just trying it — $10 / week",
-  pro: "Pro — 7-day free trial",
-  seo: "SEO Autopilot — $599 / month",
-};
-
-export default function SignupPage({
-  searchParams,
-}: {
-  searchParams?: { plan?: string };
-}) {
-  const planKey = searchParams?.plan?.trim() || "";
-  const planLabel = planKey ? PLAN_LABELS[planKey] : undefined;
-
+// Static-export safe: the selected-plan tag is read client-side inside
+// SignupForm (via useSearchParams), so this page has no request-time inputs.
+export default function SignupPage() {
   return (
     <section className={styles.wrap}>
       <div className="container">
@@ -34,12 +22,6 @@ export default function SignupPage({
           <p className={styles.lede}>
             You&rsquo;re moments away from putting your marketing on autopilot.
           </p>
-
-          {planLabel && (
-            <p className={styles.planTag}>
-              <span>Selected plan:</span> <b>{planLabel}</b>
-            </p>
-          )}
 
           <Suspense fallback={null}>
             <SignupForm />

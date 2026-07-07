@@ -29,6 +29,13 @@ type View =
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Friendly labels for the plan a pricing CTA can hand off via ?plan=. */
+const PLAN_LABELS: Record<string, string> = {
+  trying: "Just trying it — $10 / week",
+  pro: "Pro — 7-day free trial",
+  seo: "SEO Autopilot — $599 / month",
+};
+
 // Hand the session token to the app via the URL fragment so the dashboard can
 // pick it up and sign the user in without re-entering credentials. The fragment
 // is not sent to the server and is cleared by the app on arrival.
@@ -190,8 +197,15 @@ export default function SignupForm() {
     );
   }
 
+  const planLabel = planKey ? PLAN_LABELS[planKey] : undefined;
+
   return (
     <div className={styles.card}>
+      {planLabel && (
+        <p className={styles.planTag}>
+          <span>Selected plan:</span> <b>{planLabel}</b>
+        </p>
+      )}
       <form className={styles.form} onSubmit={onSubmit} noValidate>
         {formError && (
           <p className={styles.formError} role="alert">
