@@ -1,0 +1,321 @@
+/* ==========================================================================
+   Marketing Autopilot — global stylesheet & design tokens (flight-deck identity)
+   ========================================================================== */
+
+:root {
+  /* Light theme (default) */
+  --ground: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f7f9fb;
+  --ink: #10161f;
+  --ink-soft: #46505e;
+  --ink-faint: #7a8494;
+  --line: #dbe2ea;
+  --accent: #b5701a;
+  --accent-fill: #f2a93b;
+  --accent-ink: #2a1904;
+  --good: #1e9e63;
+
+  /* Typography */
+  --font-display: "SF Pro Display", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
+    monospace;
+
+  /* Scale & layout */
+  --maxw: 1120px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 1px 2px rgba(16, 22, 31, 0.05), 0 8px 28px rgba(16, 22, 31, 0.07);
+  --shadow-soft: 0 1px 2px rgba(16, 22, 31, 0.04);
+}
+
+/* Dark theme via system preference … */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0c121c;
+    --surface: #131c2a;
+    --surface-2: #0f1725;
+    --ink: #e6ecf4;
+    --ink-soft: #a6b2c2;
+    --ink-faint: #6d7a8c;
+    --line: #25313f;
+    --accent: #f2a93b;
+    --accent-fill: #f2a93b;
+    --accent-ink: #241505;
+    --good: #45c98a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.4);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* … but an explicit theme toggle always wins in both directions. */
+:root[data-theme="light"] {
+  --ground: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f7f9fb;
+  --ink: #10161f;
+  --ink-soft: #46505e;
+  --ink-faint: #7a8494;
+  --line: #dbe2ea;
+  --accent: #b5701a;
+  --accent-fill: #f2a93b;
+  --accent-ink: #2a1904;
+  --good: #1e9e63;
+  --shadow: 0 1px 2px rgba(16, 22, 31, 0.05), 0 8px 28px rgba(16, 22, 31, 0.07);
+  --shadow-soft: 0 1px 2px rgba(16, 22, 31, 0.04);
+}
+
+:root[data-theme="dark"] {
+  --ground: #0c121c;
+  --surface: #131c2a;
+  --surface-2: #0f1725;
+  --ink: #e6ecf4;
+  --ink-soft: #a6b2c2;
+  --ink-faint: #6d7a8c;
+  --line: #25313f;
+  --accent: #f2a93b;
+  --accent-fill: #f2a93b;
+  --accent-ink: #241505;
+  --good: #45c98a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.4);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.5em;
+  font-weight: 800;
+}
+
+h1 {
+  font-size: clamp(2.2rem, 5.5vw, 3.6rem);
+}
+h2 {
+  font-size: clamp(1.6rem, 3.5vw, 2.3rem);
+}
+h3 {
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+ul,
+ol {
+  color: var(--ink-soft);
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+/* Visible, accessible focus states everywhere. */
+:focus-visible {
+  outline: 3px solid var(--accent-fill);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* --- Layout helpers ------------------------------------------------------- */
+
+.container {
+  width: 100%;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0 0 0.9rem;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.lede {
+  font-size: clamp(1.05rem, 1.6vw, 1.28rem);
+  color: var(--ink-soft);
+  line-height: 1.55;
+  max-width: 46ch;
+}
+
+.tabnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Buttons -------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  line-height: 1;
+  padding: 0.85rem 1.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.06s ease, background 0.15s ease, border-color 0.15s ease;
+  text-decoration: none;
+}
+.btn:hover {
+  text-decoration: none;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  border-color: var(--accent-fill);
+}
+.btn-primary:hover {
+  background: #ffbf57;
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--shadow-soft);
+}
+.btn-secondary:hover {
+  border-color: var(--ink-faint);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: transparent;
+}
+.btn-ghost:hover {
+  background: var(--surface-2);
+}
+
+/* --- Cards & surfaces ----------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+
+/* --- Utility badges ------------------------------------------------------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  z-index: 100;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  padding: 0.6rem 1rem;
+  border-radius: 0 0 8px 0;
+  font-weight: 700;
+}
+.skip-link:focus {
+  left: 0;
+}
+
+/* Long-form prose (blog) */
+.prose p {
+  font-size: 1.08rem;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+.prose h2 {
+  margin-top: 2.2rem;
+}
+.prose h3 {
+  margin-top: 1.6rem;
+}
+.prose ul {
+  padding-left: 1.2rem;
+  line-height: 1.7;
+}
+.prose li {
+  margin-bottom: 0.5rem;
+}

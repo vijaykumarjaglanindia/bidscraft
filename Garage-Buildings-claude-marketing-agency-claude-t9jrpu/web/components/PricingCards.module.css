@@ -1,0 +1,121 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.6rem 1.4rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.featured {
+  border-color: var(--accent-fill);
+  box-shadow: var(--shadow);
+}
+.featured::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent-fill);
+  pointer-events: none;
+}
+
+.note {
+  position: absolute;
+  top: -0.7rem;
+  left: 1.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent-fill);
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+}
+
+.name {
+  font-size: 1.15rem;
+  margin: 0.3rem 0 0.6rem;
+}
+
+.priceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin: 0 0 0.2rem;
+}
+.price {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.period {
+  color: var(--ink-faint);
+  font-size: 0.95rem;
+  font-family: var(--font-mono);
+}
+
+.billing {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  margin: 0 0 0.9rem;
+}
+
+.blurb {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  margin: 0 0 1.2rem;
+  min-height: 3.4em;
+}
+
+.cta {
+  width: 100%;
+  margin-bottom: 1.2rem;
+}
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.7rem;
+  font-size: 0.92rem;
+}
+.features li {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  color: var(--ink-soft);
+}
+.check {
+  color: var(--good);
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

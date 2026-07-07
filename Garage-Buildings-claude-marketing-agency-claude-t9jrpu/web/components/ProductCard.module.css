@@ -1,0 +1,63 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-soft);
+  text-decoration: none;
+  transition: transform 0.12s ease, border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.card:hover {
+  text-decoration: none;
+  transform: translateY(-3px);
+  border-color: var(--accent-fill);
+  box-shadow: var(--shadow);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--good);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good);
+}
+
+.name {
+  margin: 0 0 0.3rem;
+}
+.tagline {
+  color: var(--ink);
+  font-weight: 600;
+  margin: 0 0 0.6rem;
+}
+.summary {
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+  margin: 0 0 1.2rem;
+  flex: 1;
+}
+
+.more {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.95rem;
+}
