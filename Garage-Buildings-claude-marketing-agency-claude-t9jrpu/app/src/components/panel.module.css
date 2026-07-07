@@ -1,0 +1,176 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.site {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.site a {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.site a:hover {
+  text-decoration: underline;
+}
+
+.headMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+}
+
+.badgeLive {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+}
+.badgePaused {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.tableWrap table {
+  min-width: 480px;
+}
+
+.emptyRow {
+  color: var(--ink-faint);
+  font-size: 13px;
+  padding: 14px 4px;
+}
+
+.inlineActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.status {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+.roleBtns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.roleTag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 0 5px;
+}
+
+.uploadRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.uploadRow > * {
+  flex: 0 0 auto;
+}
+
+.selectInline {
+  width: auto;
+  min-width: 160px;
+}
+
+.fileInput {
+  width: auto;
+}
+
+.paramsCell {
+  max-width: 320px;
+}
+
+.risk {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.riskHigh {
+  color: var(--bad);
+}
+.riskMedium {
+  color: var(--warn);
+}
+.riskLow {
+  color: var(--ink-faint);
+}
+
+.scheduleGrid {
+  display: grid;
+  gap: 8px;
+}
+
+.scheduleAdd {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.cronInput {
+  width: 160px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.editGrid {
+  display: grid;
+  gap: 12px;
+}

@@ -1,0 +1,138 @@
+.panel {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.meta {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.reportId {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.reportRole {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.reportDate,
+.usage {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.loading {
+  padding: 20px 16px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.body {
+  padding: 18px 20px;
+  max-height: 620px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* Markdown element styling (scoped to the rendered body) */
+.body :global(.md-h) {
+  margin: 18px 0 8px;
+  line-height: 1.25;
+}
+.body :global(.md-h1) {
+  font-size: 20px;
+}
+.body :global(.md-h2) {
+  font-size: 17px;
+}
+.body :global(.md-h3) {
+  font-size: 15px;
+}
+.body :global(.md-h4),
+.body :global(.md-h5),
+.body :global(.md-h6) {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.body :global(p) {
+  margin: 0 0 10px;
+}
+.body :global(ul),
+.body :global(ol) {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+.body :global(li) {
+  margin: 3px 0;
+}
+.body :global(code) {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.body :global(.md-code) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 0 0 12px;
+}
+.body :global(.md-code code) {
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  white-space: pre;
+}
+.body :global(.md-quote) {
+  border-left: 3px solid var(--accent-fill);
+  padding: 2px 0 2px 14px;
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+}
+.body :global(.md-hr) {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
+}
+.body :global(strong) {
+  font-weight: 700;
+}
+.body :global(a) {
+  color: var(--info);
+}
+
+.raw {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
