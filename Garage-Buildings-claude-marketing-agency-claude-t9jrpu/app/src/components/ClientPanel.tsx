@@ -7,6 +7,8 @@ import { UploadDataset } from "./UploadDataset";
 import { ReportsSection } from "./ReportsSection";
 import { ActionsSection } from "./ActionsSection";
 import { SchedulesSection } from "./SchedulesSection";
+import { ConnectionsSection } from "./ConnectionsSection";
+import { ChatSection } from "./ChatSection";
 import { EditClient } from "./EditClient";
 import styles from "./panel.module.css";
 
@@ -113,6 +115,8 @@ export function ClientPanel({
         </div>
       ) : null}
 
+      <ChatSection clientId={clientId} clientName={client.name} />
+
       <RunRoles
         clientId={clientId}
         roles={roles}
@@ -123,6 +127,8 @@ export function ClientPanel({
       <UploadDataset clientId={clientId} />
 
       <ActionsSection actions={actions} onChanged={reloadActions} />
+
+      <ConnectionsSection clientId={clientId} />
 
       <ReportsSection
         reports={reports}

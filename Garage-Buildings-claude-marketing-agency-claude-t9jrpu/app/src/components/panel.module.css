@@ -174,3 +174,17 @@
   display: grid;
   gap: 12px;
 }
+
+.statusEdit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.statusSelect {
+  width: auto;
+  min-width: 140px;
+  font-size: 12px;
+  padding: 4px 8px;
+}

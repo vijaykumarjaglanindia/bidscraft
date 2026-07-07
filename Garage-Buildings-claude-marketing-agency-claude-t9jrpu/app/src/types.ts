@@ -82,3 +82,35 @@ export interface Schedule {
   enabled: boolean;
   lastRunAt?: string | null;
 }
+
+export type ConnectionProvider =
+  | "google_ads"
+  | "meta"
+  | "tiktok"
+  | "linkedin"
+  | "ga4"
+  | "shopify";
+
+export type ConnectionStatus =
+  | "disconnected"
+  | "read_only"
+  | "write_enabled"
+  | "error";
+
+export interface Connection {
+  id: number;
+  provider: ConnectionProvider | string;
+  externalAccountId: string | null;
+  status: ConnectionStatus | string;
+  scopes: string[] | null;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatResponse {
+  reply: string;
+}

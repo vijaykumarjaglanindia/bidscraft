@@ -8,7 +8,12 @@
 
 import type {
   Action,
+  ChatMessage,
+  ChatResponse,
   Client,
+  Connection,
+  ConnectionProvider,
+  ConnectionStatus,
   DatasetKind,
   Dataset,
   Report,
@@ -188,4 +193,37 @@ export const api = {
     id: number,
     input: Partial<{ cron: string; enabled: boolean }>,
   ) => request<Schedule>(`/schedules/${id}`, { method: "PATCH", body: input }),
+
+  // ---- Connections ----
+  connections: (clientId: number) =>
+    request<Connection[]>(`/clients/${clientId}/connections`),
+  createConnection: (
+    clientId: number,
+    input: {
+      provider: ConnectionProvider;
+      externalAccountId?: string;
+      status?: ConnectionStatus;
+    },
+  ) =>
+    request<Connection>(`/clients/${clientId}/connections`, {
+      method: "POST",
+      body: input,
+    }),
+  updateConnection: (
+    id: number,
+    input: Partial<{
+      status: ConnectionStatus;
+      externalAccountId: string;
+      scopes: string[];
+    }>,
+  ) => request<Connection>(`/connections/${id}`, { method: "PATCH", body: input }),
+  deleteConnection: (id: number) =>
+    request<{ deleted: unknown }>(`/connections/${id}`, { method: "DELETE" }),
+
+  // ---- Chat ----
+  chat: (clientId: number, message: string, history?: ChatMessage[]) =>
+    request<ChatResponse>(`/clients/${clientId}/chat`, {
+      method: "POST",
+      body: { message, history },
+    }),
 };

@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api, ApiError } from "../api";
+import type {
+  Connection,
+  ConnectionProvider,
+  ConnectionStatus,
+} from "../types";
+import { formatDate } from "../lib/format";
+import { Card, Field, Notice, SectionHead, Spinner } from "./ui";
+import styles from "./panel.module.css";
+
+const PROVIDERS: { value: ConnectionProvider; label: string }[] = [
+  { value: "google_ads", label: "Google Ads" },
+  { value: "meta", label: "Meta" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "ga4", label: "GA4" },
+  { value: "shopify", label: "Shopify" },
+];
+
+const STATUSES: { value: ConnectionStatus; label: string }[] = [
+  { value: "disconnected", label: "Disconnected" },
+  { value: "read_only", label: "Read only" },
+  { value: "write_enabled", label: "Write enabled" },
+  { value: "error", label: "Error" },
+];
+
+function providerLabel(provider: string): string {
+  return PROVIDERS.find((p) => p.value === provider)?.label ?? provider;
+}
+
+// Map a connection status to the shared status-pill modifier class.
+function statusPillClass(status: string): string {
+  switch (status) {
+    case "write_enabled":
+      return "executed"; // good / green
+    case "read_only":
+      return "approved"; // info / blue
+    case "error":
+      return "failed"; // red
+    default:
+      return "pending"; // disconnected → muted-ish
+  }
+}
+
+export function ConnectionsSection({ clientId }: { clientId: number }) {
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [provider, setProvider] = useState<ConnectionProvider>("google_ads");
+  const [externalAccountId, setExternalAccountId] = useState("");
+  const [status, setStatus] = useState<ConnectionStatus>("disconnected");
+  const [adding, setAdding] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<
+    { kind: "error" | "success" | "info"; text: string } | null
+  >(null);
+
+  const reload = useCallback(async () => {
+    setConnections(await api.connections(clientId));
+  }, [clientId]);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api
+      .connections(clientId)
+      .then((c) => {
+        if (alive) setConnections(c);
+      })
+      .catch((err) => {
+        if (alive)
+          setNotice({
+            kind: "error",
+            text: err instanceof ApiError ? err.message : String(err),
+          });
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setAdding(true);
+    setNotice(null);
+    try {
+      await api.createConnection(clientId, {
+        provider,
+        externalAccountId: externalAccountId.trim() || undefined,
+        status,
+      });
+      setNotice({
+        kind: "success",
+        text: `Connection added for ${providerLabel(provider)}.`,
+      });
+      setExternalAccountId("");
+      await reload();
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof ApiError ? err.message : String(err),
+      });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function changeStatus(c: Connection, next: string) {
+    if (next === c.status) return;
+    setBusyId(c.id);
+    setNotice(null);
+    try {
+      await api.updateConnection(c.id, { status: next as ConnectionStatus });
+      await reload();
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof ApiError ? err.message : String(err),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(c: Connection) {
+    if (
+      !window.confirm(
+        `Delete the ${providerLabel(c.provider)} connection${
+          c.externalAccountId ? ` (${c.externalAccountId})` : ""
+        }?`,
+      )
+    )
+      return;
+    setBusyId(c.id);
+    setNotice(null);
+    try {
+      await api.deleteConnection(c.id);
+      setNotice({ kind: "info", text: `Connection #${c.id} deleted.` });
+      await reload();
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof ApiError ? err.message : String(err),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <Card>
+      <SectionHead
+        title="Connections"
+        hint="Ad-platform & site integrations. Set each account's access level or remove it."
+      />
+      {notice ? (
+        <div style={{ marginBottom: 12 }}>
+          <Notice kind={notice.kind}>{notice.text}</Notice>
+        </div>
+      ) : null}
+
+      <div className={styles.tableWrap}>
+        <table>
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Account ID</th>
+              <th style={{ width: 170 }}>Status</th>
+              <th style={{ width: 150 }}>Updated</th>
+              <th style={{ width: 90 }} />
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className={styles.emptyRow}>Loading connections…</div>
+                </td>
+              </tr>
+            ) : connections.length === 0 ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className={styles.emptyRow}>
+                    No connections yet — add one below to link an account.
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              connections.map((c) => {
+                const busy = busyId === c.id;
+                return (
+                  <tr key={c.id}>
+                    <td className="mono">{providerLabel(c.provider)}</td>
+                    <td className="mono">
+                      {c.externalAccountId ? (
+                        c.externalAccountId
+                      ) : (
+                        <span className="faint">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className={styles.statusEdit}>
+                        <span
+                          className={`pill ${statusPillClass(c.status)}`}
+                          aria-hidden="true"
+                        >
+                          {String(c.status).replace(/_/g, " ")}
+                        </span>
+                        <select
+                          className={styles.statusSelect}
+                          value={c.status}
+                          disabled={busy}
+                          aria-label={`Status for ${providerLabel(c.provider)}`}
+                          onChange={(e) => void changeStatus(c, e.target.value)}
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+                    <td className="mono tnum faint">
+                      {formatDate(c.updatedAt)}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="sm danger"
+                        disabled={busy}
+                        onClick={() => void remove(c)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <form className={styles.scheduleAdd} onSubmit={add}>
+        <Field label="Provider" htmlFor="conn-provider">
+          <select
+            id="conn-provider"
+            className={styles.selectInline}
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as ConnectionProvider)}
+            disabled={adding}
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Account ID" htmlFor="conn-account">
+          <input
+            id="conn-account"
+            className={styles.cronInput}
+            value={externalAccountId}
+            spellCheck={false}
+            placeholder="e.g. 123-456-7890"
+            onChange={(e) => setExternalAccountId(e.target.value)}
+            disabled={adding}
+          />
+        </Field>
+        <Field label="Status" htmlFor="conn-status">
+          <select
+            id="conn-status"
+            className={styles.selectInline}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ConnectionStatus)}
+            disabled={adding}
+          >
+            {STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="submit" className="primary" disabled={adding}>
+          {adding ? <Spinner /> : null}
+          {adding ? "Adding…" : "Add connection"}
+        </button>
+      </form>
+    </Card>
+  );
+}

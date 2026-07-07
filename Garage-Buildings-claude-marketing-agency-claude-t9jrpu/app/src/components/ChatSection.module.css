@@ -1,0 +1,133 @@
+.transcript {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: 14px;
+  max-height: 420px;
+  min-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty {
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: auto 0;
+  padding: 8px 4px;
+}
+
+.turn {
+  display: flex;
+  max-width: 100%;
+}
+
+.user {
+  justify-content: flex-end;
+}
+
+.assistant {
+  justify-content: flex-start;
+}
+
+.bubble {
+  max-width: 82%;
+  padding: 9px 13px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.user .bubble {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+  border-bottom-right-radius: 2px;
+}
+
+.assistant .bubble {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom-left-radius: 2px;
+}
+
+/* Tighten the shared markdown renderer inside a chat bubble. */
+.md :global(.md-h) {
+  font-size: 14px;
+  margin: 6px 0 4px;
+}
+.md :global(p),
+.md :global(.md-ul),
+.md :global(.md-ol) {
+  margin: 6px 0;
+}
+.md :global(p:first-child),
+.md :global(.md-h:first-child) {
+  margin-top: 0;
+}
+.md :global(p:last-child) {
+  margin-bottom: 0;
+}
+.md :global(.md-code) {
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.thinkingLabel {
+  color: var(--ink-faint);
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  animation: chat-bounce 1.2s infinite ease-in-out;
+}
+.dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes chat-bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.input {
+  flex: 1 1 auto;
+}
+
+.composer button {
+  flex: 0 0 auto;
+}
