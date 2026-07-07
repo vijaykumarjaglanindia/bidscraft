@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   api,
+  auth,
   getStoredToken,
   setAuthToken,
 } from "./api";
+import type { AuthUser } from "./api";
 import type { Client, Role } from "./types";
 import { useTheme } from "./lib/useTheme";
 import { Connect } from "./components/Connect";
@@ -20,23 +22,28 @@ export default function App() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [account, setAccount] = useState<AuthUser | null>(null);
 
-  // Attempt to reconnect from a stored token on first load.
+  // Attempt to reconnect on first load. Priority:
+  //   1. A `#token=<jwt>` handoff from the marketing site (adopt + persist).
+  //   2. A previously stored token from localStorage.
   useEffect(() => {
     let alive = true;
     (async () => {
-      const token = getStoredToken();
+      const handoff = takeHashToken();
+      const token = handoff || getStoredToken();
       if (token) {
-        setAuthToken(token);
+        setAuthToken(token); // persists to localStorage
         try {
           const [r, c] = await Promise.all([api.roles(), api.clients()]);
           if (alive) {
             setRoles(r);
             setClients(c);
             setConnected(true);
+            void loadAccount();
           }
         } catch {
-          // Stored token invalid/expired or API unreachable — show Connect.
+          // Token invalid/expired or API unreachable — show Connect.
           setAuthToken("");
         }
       }
@@ -47,6 +54,16 @@ export default function App() {
     };
   }, []);
 
+  // Best-effort "who am I". Customer JWTs resolve; admin tokens 401 — ignore.
+  async function loadAccount() {
+    try {
+      const me = await auth.me();
+      setAccount(me.user);
+    } catch {
+      setAccount(null);
+    }
+  }
+
   // Validate + connect. Throws so the Connect screen can show the error.
   async function connect(token: string) {
     setAuthToken(token);
@@ -55,6 +72,7 @@ export default function App() {
     setRoles(r);
     setClients(c);
     setConnected(true);
+    void loadAccount();
   }
 
   function disconnect() {
@@ -63,6 +81,7 @@ export default function App() {
     setSelectedId(null);
     setClients([]);
     setRoles([]);
+    setAccount(null);
   }
 
   function handleCreated(client: Client) {
@@ -104,9 +123,14 @@ export default function App() {
         </div>
         <div className={styles.spacer} />
         <div className={styles.topActions}>
+          {account ? (
+            <span className={styles.account} title={account.email}>
+              {account.name || account.email}
+            </span>
+          ) : null}
           <ThemeToggle theme={theme} onCycle={cycle} />
           <button type="button" className="ghost sm" onClick={disconnect}>
-            Disconnect
+            Sign out
           </button>
         </div>
       </header>
@@ -140,4 +164,25 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+// Read a `token=<jwt>` param out of window.location.hash (session handoff from
+// the marketing site) and strip the hash from the URL so it isn't reused or
+// left visible. Returns "" when no token is present.
+function takeHashToken(): string {
+  try {
+    const raw = window.location.hash.replace(/^#/, "");
+    if (!raw) return "";
+    const token = new URLSearchParams(raw).get("token") ?? "";
+    if (token) {
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
+    return token;
+  } catch {
+    return "";
+  }
 }

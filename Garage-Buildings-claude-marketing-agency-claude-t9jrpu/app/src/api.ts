@@ -26,6 +26,12 @@ import type {
 export const API_BASE: string =
   import.meta.env.VITE_API_BASE ?? "http://localhost:3000/api";
 
+// Auth endpoints live at the API *root* (not under /api). Derive the root by
+// stripping a trailing `/api` (with optional trailing slash) from the base.
+export const AUTH_BASE: string = (
+  import.meta.env.VITE_API_BASE ?? "http://localhost:3000/api"
+).replace(/\/api\/?$/, "");
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -226,4 +232,90 @@ export const api = {
       method: "POST",
       body: { message, history },
     }),
+};
+
+// ---------------------------------------------------------------------------
+// Customer auth (marketing-site session). These endpoints are at AUTH_BASE,
+// i.e. the API root — NOT under /api. Login returns a JWT that is used as the
+// bearer token for the regular /api client, exactly like the admin token.
+// ---------------------------------------------------------------------------
+
+export interface AuthUser {
+  id: number | string;
+  email: string;
+  name: string;
+  role: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface MeResponse {
+  user: AuthUser;
+  account?: unknown;
+}
+
+interface AuthRequestOptions {
+  method?: string;
+  body?: unknown;
+  token?: string;
+}
+
+async function authRequest<T>(
+  path: string,
+  opts: AuthRequestOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (opts.token) headers["Authorization"] = `Bearer ${opts.token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${AUTH_BASE}${path}`, {
+      method: opts.method ?? "GET",
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch (err) {
+    throw new ApiError(
+      err instanceof Error && err.message
+        ? `Network error: ${err.message}`
+        : "Network error — is the API running and CORS enabled?",
+      0,
+    );
+  }
+
+  const text = await res.text();
+  let data: unknown = undefined;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+
+  if (!res.ok) {
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Request failed (${res.status})`;
+    throw new ApiError(message, res.status);
+  }
+
+  return data as T;
+}
+
+export const auth = {
+  // Exchange email + password for a session JWT.
+  login: (email: string, password: string) =>
+    authRequest<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: { email, password },
+    }),
+  // Best-effort "who am I" for the current bearer token (customer JWTs only;
+  // admin tokens will 401 here — callers should swallow that).
+  me: () => authRequest<MeResponse>("/auth/me", { token: authToken }),
 };
