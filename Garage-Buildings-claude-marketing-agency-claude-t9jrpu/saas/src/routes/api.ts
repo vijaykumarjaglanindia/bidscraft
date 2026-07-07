@@ -6,6 +6,8 @@ import { db, schema } from "../db/index.js";
 import { ROLES, getRole } from "../engine/roles.js";
 import { runRole } from "../engine/runner.js";
 import { reloadSchedules, runDueSchedules } from "../engine/scheduler.js";
+import { executeAction } from "../integrations/index.js";
+import { chatWithAccount, type ChatTurn } from "../engine/chat.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -236,15 +238,98 @@ api.post("/actions/:id/reject", h(async (req, res) => {
   res.json(row);
 }));
 
-// Execution against live ad platforms lands with the write-API integrations
-// (Google Ads API / Meta Marketing API). Until then this endpoint is honest
-// about the gap instead of pretending.
-api.post("/actions/:id/execute", (_req, res) => {
-  res.status(501).json({
-    error:
-      "ad-platform write integrations not connected yet — see src/integrations/. Approved actions can be applied manually in the platform meanwhile.",
-  });
-});
+// Execute an approved action against its channel. Policy-gated in the
+// integration layer (known channel → action allowed → write-enabled connection),
+// then simulated (default, SIMULATE_EXECUTION!=false) or applied live once the
+// provider's credentials are wired. Records the outcome on the action row.
+api.post("/actions/:id/execute", h(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    res.status(400).json({ error: "invalid action id" });
+    return;
+  }
+  const [action] = await db.select().from(schema.actions).where(eq(schema.actions.id, id));
+  if (!action) {
+    res.status(404).json({ error: "not found" });
+    return;
+  }
+  if (action.status !== "approved") {
+    res.status(409).json({ error: `action is '${action.status}', only approved actions can be executed` });
+    return;
+  }
+
+  // Find the client's connection for this channel (provider name == channel).
+  const [connection] = await db
+    .select({
+      id: schema.connections.id,
+      provider: schema.connections.provider,
+      status: schema.connections.status,
+      externalAccountId: schema.connections.externalAccountId,
+    })
+    .from(schema.connections)
+    .where(
+      and(
+        eq(schema.connections.clientId, action.clientId),
+        eq(schema.connections.provider, action.channel),
+      ),
+    );
+
+  const outcome = await executeAction(
+    {
+      id: action.id,
+      clientId: action.clientId,
+      channel: action.channel,
+      action: action.action,
+      params: (action.params ?? {}) as Record<string, unknown>,
+      risk: action.risk,
+    },
+    connection,
+  );
+
+  // A blocked action stays 'approved' (nothing was attempted); executed/
+  // simulated → 'executed'; a live failure → 'failed'.
+  const newStatus = outcome.status === "blocked" ? "approved" : outcome.ok ? "executed" : "failed";
+  const [row] = await db
+    .update(schema.actions)
+    .set({
+      status: newStatus,
+      result: outcome.message,
+      executedAt: outcome.status === "blocked" ? null : new Date(),
+    })
+    .where(eq(schema.actions.id, id))
+    .returning();
+
+  res.status(outcome.status === "blocked" ? 409 : 200).json({ ...row, outcome });
+}));
+
+// ---- Chat with an account ----
+api.post("/clients/:id/chat", h(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    res.status(400).json({ error: "invalid client id" });
+    return;
+  }
+  const { message, history } = req.body ?? {};
+  if (!message || typeof message !== "string" || !message.trim()) {
+    res.status(400).json({ error: "message is required" });
+    return;
+  }
+  const [c] = await db.select().from(schema.clients).where(eq(schema.clients.id, id));
+  if (!c) {
+    res.status(404).json({ error: "client not found" });
+    return;
+  }
+  const turns: ChatTurn[] = Array.isArray(history)
+    ? history
+        .filter((t: unknown): t is ChatTurn => {
+          const v = t as ChatTurn;
+          return v && (v.role === "user" || v.role === "assistant") && typeof v.content === "string";
+        })
+        .slice(-10)
+    : [];
+  const { reply, creditsSpent } = await chatWithAccount(c, message.trim(), turns);
+  res.json({ reply, creditsSpent });
+}));
 
 // ---- Schedules ----
 api.get("/clients/:id/schedules", h(async (req, res) => {
