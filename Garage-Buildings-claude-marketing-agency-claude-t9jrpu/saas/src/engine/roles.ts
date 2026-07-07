@@ -36,7 +36,14 @@ export function getRole(key: string): RoleDef | undefined {
 
 export function loadSkillPrompt(role: RoleDef): string {
   const file = path.join(SKILLS_ROOT, role.skill, "SKILL.md");
-  return fs.readFileSync(file, "utf8");
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    throw new Error(
+      `role prompt not found for '${role.key}' at ${file} — ensure the ` +
+        `.claude/skills directory is present or set SKILLS_ROOT correctly.`,
+    );
+  }
 }
 
 export function loadActionPolicy(): string {
