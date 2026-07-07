@@ -11,7 +11,7 @@ import { db, schema } from "../db/index.js";
 
 export const connections = Router();
 
-const PROVIDERS = ["google_ads", "meta", "tiktok", "linkedin", "ga4", "shopify"] as const;
+const PROVIDERS = ["google_ads", "meta", "tiktok", "linkedin", "ga4"] as const;
 const STATUSES = ["disconnected", "read_only", "write_enabled", "error"] as const;
 
 const h =

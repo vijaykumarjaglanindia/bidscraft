@@ -65,7 +65,7 @@ export const connections = pgTable("connections", {
   clientId: integer("client_id")
     .notNull()
     .references(() => clients.id),
-  provider: text("provider").notNull(), // google_ads | meta | tiktok | linkedin | ga4 | shopify
+  provider: text("provider").notNull(), // google_ads | meta | tiktok | linkedin | ga4
   externalAccountId: text("external_account_id"),
   status: text("status").notNull().default("disconnected"),
   // disconnected | read_only | write_enabled | error

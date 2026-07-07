@@ -88,8 +88,7 @@ export type ConnectionProvider =
   | "meta"
   | "tiktok"
   | "linkedin"
-  | "ga4"
-  | "shopify";
+  | "ga4";
 
 export type ConnectionStatus =
   | "disconnected"

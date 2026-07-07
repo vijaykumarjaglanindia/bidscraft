@@ -31,7 +31,6 @@ export type NavItem = { label: string; href: string };
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Paid Ads", href: "/paid-ads-autopilot" },
   { label: "SEO", href: "/seo-autopilot" },
-  { label: "Shopify", href: "/shopify-autopilot" },
   { label: "How it works", href: "/how-it-works" },
   { label: "Pricing", href: "/pricing" },
   { label: "Blog", href: "/blog" },
@@ -43,7 +42,6 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
     links: [
       { label: "Paid Ads Autopilot", href: "/paid-ads-autopilot" },
       { label: "SEO Autopilot", href: "/seo-autopilot" },
-      { label: "Shopify Autopilot", href: "/shopify-autopilot" },
       { label: "How it works", href: "/how-it-works" },
     ],
   },
@@ -100,17 +98,6 @@ export const PRODUCTS: Product[] = [
       "AI content generation",
       "AI visibility",
     ],
-  },
-  {
-    slug: "shopify-autopilot",
-    href: "/shopify-autopilot",
-    eyebrow: "Shopify",
-    name: "Shopify Autopilot",
-    tagline: "Product SEO and merchandising — coming soon.",
-    summary:
-      "AI that optimizes product pages, collection pages and merchandising for Shopify stores. Join the waitlist to get early access.",
-    status: "coming-soon",
-    keywords: ["Shopify SEO automation", "ecommerce SEO", "product page SEO"],
   },
 ];
 
@@ -188,25 +175,6 @@ export const PLANS: Plan[] = [
     ],
     cta: { label: "Start growing", href: "/signup?plan=seo" },
   },
-  {
-    id: "shopify-autopilot",
-    name: "Shopify Autopilot",
-    price: "Soon",
-    period: "",
-    priceValue: 0,
-    currency: "USD",
-    billing: "Coming soon",
-    blurb:
-      "Product SEO, collection pages and merchandising for Shopify. Waitlist only.",
-    features: [
-      "AI product-page SEO",
-      "Collection-page optimization",
-      "Merchandising suggestions",
-      "Human approval on every change",
-    ],
-    cta: { label: "Join the waitlist", href: "/shopify-autopilot" },
-    note: "Coming soon",
-  },
 ];
 
 export type Faq = { q: string; a: string };
@@ -247,10 +215,6 @@ export const FAQS: Faq[] = [
   {
     q: "Can I undo something the AI did?",
     a: "Yes. Because nothing runs autonomously and every approved action is logged, you can review the history and reverse changes at any time.",
-  },
-  {
-    q: "When is Shopify Autopilot available?",
-    a: "Shopify Autopilot — product SEO, collection pages and merchandising — is coming soon. Join the waitlist to get early access when it launches.",
   },
 ];
 

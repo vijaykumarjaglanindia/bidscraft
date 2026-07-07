@@ -17,11 +17,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
     },
     {
-      path: "/shopify-autopilot",
-      priority: 0.6,
-      changeFrequency: "monthly" as const,
-    },
-    {
       path: "/how-it-works",
       priority: 0.7,
       changeFrequency: "monthly" as const,

@@ -110,5 +110,4 @@ Remaining:
 2. **Write APIs behind the executor** → approved actions apply automatically
    (still policy-gated). Turns off the `501` on `/actions/:id/execute`.
 3. **SEO guarantee tracking** — rank/DA/traffic monitoring to back the SEO tier.
-4. **Shopify Autopilot** — Shopify app + store-optimization role set.
-5. Email/Slack delivery of scheduled reports; Claude chat ("chat with your account").
+4. Email/Slack delivery of scheduled reports.

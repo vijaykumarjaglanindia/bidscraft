@@ -45,7 +45,6 @@ web/
     pricing/               Pricing (+ Product/Offer & FAQ JSON-LD)
     paid-ads-autopilot/    Paid Ads product page
     seo-autopilot/         SEO product page
-    shopify-autopilot/     Coming-soon + waitlist
     how-it-works/          Connect / Review / Engage + safety model
     blog/                  Blog index and [slug] post pages
     faq/                   FAQ (+ FAQPage JSON-LD)

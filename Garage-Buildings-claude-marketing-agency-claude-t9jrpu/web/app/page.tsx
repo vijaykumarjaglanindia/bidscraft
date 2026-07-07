@@ -94,7 +94,7 @@ export default function HomePage() {
       {/* Products */}
       <Section
         tone="muted"
-        eyebrow="Three autopilots, one cockpit"
+        eyebrow="Two autopilots, one cockpit"
         title="AI that runs the work, humans who make the calls"
         intro="Pick the channels you want on autopilot. Each product line runs specialized roles and queues everything it does for your approval."
       >

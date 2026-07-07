@@ -16,7 +16,6 @@ const PROVIDERS: { value: ConnectionProvider; label: string }[] = [
   { value: "tiktok", label: "TikTok" },
   { value: "linkedin", label: "LinkedIn" },
   { value: "ga4", label: "GA4" },
-  { value: "shopify", label: "Shopify" },
 ];
 
 const STATUSES: { value: ConnectionStatus; label: string }[] = [
