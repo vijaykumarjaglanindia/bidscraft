@@ -14,7 +14,6 @@ import {
   FAQS,
   HOW_IT_WORKS_STEPS,
   TRUST_LINE,
-  APP_URL,
 } from "@/lib/site";
 import styles from "./page.module.css";
 
@@ -56,9 +55,9 @@ export default function HomePage() {
             </p>
             <p className={styles.trust}>{TRUST_LINE}</p>
             <div className={styles.heroCtas}>
-              <a href={`${APP_URL}/signup?plan=pro`} className="btn btn-primary">
+              <Link href="/signup?plan=pro" className="btn btn-primary">
                 Start free trial
-              </a>
+              </Link>
               <Link href="/how-it-works" className="btn btn-secondary">
                 See how it works
               </Link>

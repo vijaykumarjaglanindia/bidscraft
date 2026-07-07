@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { APP_URL } from "@/lib/site";
 import styles from "./Cta.module.css";
 
 type Props = {
@@ -16,7 +15,7 @@ export default function Cta({
   title = "Put your growth on autopilot.",
   body = "Start a 7-day free trial of Pro, or try the autopilot for $10 a week. Nothing goes live without you.",
   primaryLabel = "Start free trial",
-  primaryHref = `${APP_URL}/signup?plan=pro`,
+  primaryHref = "/signup?plan=pro",
   secondaryLabel = "See pricing",
   secondaryHref = "/pricing",
 }: Props) {

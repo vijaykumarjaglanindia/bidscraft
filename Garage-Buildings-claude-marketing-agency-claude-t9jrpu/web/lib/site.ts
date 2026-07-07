@@ -146,7 +146,7 @@ export const PLANS: Plan[] = [
       "Starter credits included",
       "Then pay only for what you use",
     ],
-    cta: { label: "Get started", href: `${APP_URL}/signup?plan=just-trying-it` },
+    cta: { label: "Get started", href: "/signup?plan=trying" },
   },
   {
     id: "pro",
@@ -165,7 +165,7 @@ export const PLANS: Plan[] = [
       "Claude integration — chat with your accounts",
       "Priority runs + weekly exec summary",
     ],
-    cta: { label: "Start free trial", href: `${APP_URL}/signup?plan=pro` },
+    cta: { label: "Start free trial", href: "/signup?plan=pro" },
     featured: true,
     note: "Most popular",
   },
@@ -186,7 +186,7 @@ export const PLANS: Plan[] = [
       "100+ pages generated / month",
       "AI fully manages your on-site optimization",
     ],
-    cta: { label: "Start growing", href: `${APP_URL}/signup?plan=seo-autopilot` },
+    cta: { label: "Start growing", href: "/signup?plan=seo" },
   },
   {
     id: "shopify-autopilot",

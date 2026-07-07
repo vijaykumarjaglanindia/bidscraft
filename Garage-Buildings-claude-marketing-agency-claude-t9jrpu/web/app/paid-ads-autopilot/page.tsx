@@ -5,7 +5,6 @@ import Cta from "@/components/Cta";
 import JsonLd from "@/components/JsonLd";
 import { pageMetadata } from "@/lib/metadata";
 import { breadcrumbLd } from "@/lib/jsonld";
-import { APP_URL } from "@/lib/site";
 import shared from "../shared.module.css";
 
 export const metadata: Metadata = pageMetadata({
@@ -78,9 +77,9 @@ export default function PaidAdsPage() {
             every change for one-tap approval.
           </p>
           <div className={shared.heroCtas}>
-            <a href={`${APP_URL}/signup?plan=pro`} className="btn btn-primary">
+            <Link href="/signup?plan=pro" className="btn btn-primary">
               Start free trial
-            </a>
+            </Link>
             <Link href="/pricing" className="btn btn-secondary">
               See pricing
             </Link>

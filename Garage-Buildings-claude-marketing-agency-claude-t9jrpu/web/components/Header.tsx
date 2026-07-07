@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
-import { PRIMARY_NAV, APP_URL } from "@/lib/site";
+import { PRIMARY_NAV } from "@/lib/site";
 import styles from "./Header.module.css";
 
 export default function Header() {
@@ -21,12 +21,12 @@ export default function Header() {
         </nav>
 
         <div className={styles.actions}>
-          <a href={`${APP_URL}/login`} className={styles.signin}>
+          <Link href="/login" className={styles.signin}>
             Sign in
-          </a>
-          <a href={`${APP_URL}/signup?plan=pro`} className="btn btn-primary">
+          </Link>
+          <Link href="/signup?plan=pro" className="btn btn-primary">
             Start free trial
-          </a>
+          </Link>
           <ThemeToggle />
         </div>
       </div>

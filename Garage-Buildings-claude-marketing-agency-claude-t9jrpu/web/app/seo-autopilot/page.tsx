@@ -5,7 +5,6 @@ import Cta from "@/components/Cta";
 import JsonLd from "@/components/JsonLd";
 import { pageMetadata } from "@/lib/metadata";
 import { breadcrumbLd } from "@/lib/jsonld";
-import { APP_URL } from "@/lib/site";
 import shared from "../shared.module.css";
 
 export const metadata: Metadata = pageMetadata({
@@ -70,12 +69,9 @@ export default function SeoPage() {
             all queued for your approval. On the $599 tier, growth is guaranteed.
           </p>
           <div className={shared.heroCtas}>
-            <a
-              href={`${APP_URL}/signup?plan=seo-autopilot`}
-              className="btn btn-primary"
-            >
+            <Link href="/signup?plan=seo" className="btn btn-primary">
               Start growing
-            </a>
+            </Link>
             <Link href="/pricing" className="btn btn-secondary">
               See pricing
             </Link>
@@ -159,7 +155,7 @@ export default function SeoPage() {
         title="Put your SEO on autopilot."
         body="Start the $599/month SEO Autopilot with results guaranteed — DA 40+ or your money back, 30%+ traffic growth, 100+ pages and backlinks a month."
         primaryLabel="Start growing"
-        primaryHref={`${APP_URL}/signup?plan=seo-autopilot`}
+        primaryHref="/signup?plan=seo"
       />
     </>
   );
