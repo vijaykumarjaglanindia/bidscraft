@@ -1,0 +1,201 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { desc, eq, and, gte } from "drizzle-orm";
+import { db, schema } from "../db/index.js";
+import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
+
+const client = new Anthropic(); // ANTHROPIC_API_KEY or ant auth profile
+
+const MODEL = "claude-opus-4-8";
+
+// The skills were written for a filesystem/Claude Code environment. This
+// adapter tells the model how to behave inside the platform runner instead.
+const RUNNER_SYSTEM = `You are a marketing-agency role running inside an automated platform (not a filesystem environment). The role instructions below were written for a file-based agent — adapt them as follows, and follow everything else exactly:
+
+- The CLIENT CONTEXT section replaces ACCOUNT_CONTEXT.md. Do not try to read or write files, use MCP tools, ToolSearch, git, or slash commands.
+- Your entire reply IS the report. Output it as clean markdown, starting with the TL;DR.
+- Where the role says to append actions to a queue file, instead end your report with a fenced block exactly like:
+
+\`\`\`actions
+- channel: google_ads
+  action: add_negative_keyword
+  params: { term: "example", match: phrase, level: shared_list }
+  risk: low
+\`\`\`
+
+  Only include actions whose type exists in the ACTION POLICY tiers. Omit the block entirely if there are none.
+- If the data a check needs is not present in the provided datasets, say exactly what is missing in one short paragraph — never fabricate metrics.
+- Never claim you performed a platform write action; you only recommend.`;
+
+interface ClientRow {
+  id: number;
+  name: string;
+  website: string;
+  context: unknown;
+  configured: boolean;
+}
+
+function buildUserPrompt(
+  role: RoleDef,
+  c: ClientRow,
+  datasets: { kind: string; filename: string; content: string }[],
+  recentReports: { role: string; createdAt: Date; content: string }[],
+): string {
+  const parts: string[] = [];
+  parts.push(`# ROLE INSTRUCTIONS (adapt per system prompt)\n\n${loadSkillPrompt(role)}`);
+  const policy = loadActionPolicy();
+  if (policy) parts.push(`# ACTION POLICY\n\n${policy}`);
+  parts.push(
+    `# CLIENT CONTEXT (replaces ACCOUNT_CONTEXT.md)\n\nClient: ${c.name} — ${c.website}\n\n\`\`\`json\n${JSON.stringify(c.context, null, 2)}\n\`\`\``,
+  );
+  if (datasets.length) {
+    parts.push(
+      `# UPLOADED DATASETS\n\n` +
+        datasets
+          .map(
+            (d) =>
+              `## ${d.kind} — ${d.filename}\n\n\`\`\`csv\n${d.content.slice(0, 200_000)}\n\`\`\``,
+          )
+          .join("\n\n"),
+    );
+  }
+  if (recentReports.length) {
+    parts.push(
+      `# RECENT REPORTS (for synthesis/comparison)\n\n` +
+        recentReports
+          .map(
+            (r) =>
+              `## ${r.role} — ${r.createdAt.toISOString().slice(0, 10)}\n\n${r.content.slice(0, 30_000)}`,
+          )
+          .join("\n\n"),
+    );
+  }
+  parts.push(`Run the role now for ${c.name}. Today's date: ${new Date().toISOString().slice(0, 10)}.`);
+  return parts.join("\n\n---\n\n");
+}
+
+function parseActions(report: string): Array<{
+  channel: string;
+  action: string;
+  params: Record<string, unknown>;
+  risk: string;
+}> {
+  const match = report.match(/```actions\n([\s\S]*?)```/);
+  if (!match) return [];
+  const out: Array<{ channel: string; action: string; params: Record<string, unknown>; risk: string }> = [];
+  // Minimal YAML-ish parser for the constrained block format the prompt mandates.
+  const entries = match[1].split(/\n(?=- )/);
+  for (const entry of entries) {
+    const channel = /channel:\s*(\S+)/.exec(entry)?.[1];
+    const action = /action:\s*(\S+)/.exec(entry)?.[1];
+    const risk = /risk:\s*(\S+)/.exec(entry)?.[1] ?? "low";
+    const paramsRaw = /params:\s*(\{[^}]*\})/.exec(entry)?.[1];
+    if (!channel || !action) continue;
+    let params: Record<string, unknown> = {};
+    if (paramsRaw) {
+      try {
+        params = JSON.parse(
+          paramsRaw
+            .replace(/(\w[\w-]*)\s*:/g, '"$1":')
+            .replace(/:\s*([^",{}\[\]]+?)(\s*[,}])/g, (_m, v, tail) => {
+              const t = String(v).trim();
+              return /^-?\d+(\.\d+)?$/.test(t) || t === "true" || t === "false"
+                ? `: ${t}${tail}`
+                : `: "${t.replace(/"/g, '\\"')}"${tail}`;
+            }),
+        );
+      } catch {
+        params = { raw: paramsRaw };
+      }
+    }
+    out.push({ channel, action, params, risk });
+  }
+  return out;
+}
+
+export async function runRole(role: RoleDef, clientId: number) {
+  const [c] = await db
+    .select()
+    .from(schema.clients)
+    .where(eq(schema.clients.id, clientId));
+  if (!c) throw new Error(`client ${clientId} not found`);
+  if (!c.configured)
+    throw new Error(`client ${clientId} is not configured — finish onboarding first`);
+
+  const datasets = role.needsAdData
+    ? await db
+        .select()
+        .from(schema.datasets)
+        .where(eq(schema.datasets.clientId, clientId))
+        .orderBy(desc(schema.datasets.uploadedAt))
+        .limit(5)
+    : [];
+
+  // Weekly summary synthesizes the last 7 days of other reports.
+  const recentReports =
+    role.key === "weekly-summary"
+      ? await db
+          .select()
+          .from(schema.reports)
+          .where(
+            and(
+              eq(schema.reports.clientId, clientId),
+              gte(schema.reports.createdAt, new Date(Date.now() - 7 * 86_400_000)),
+            ),
+          )
+          .orderBy(desc(schema.reports.createdAt))
+          .limit(10)
+      : [];
+
+  const tools = role.web
+    ? [
+        { type: "web_search_20260209" as const, name: "web_search" as const, max_uses: 15 },
+        { type: "web_fetch_20260209" as const, name: "web_fetch" as const, max_uses: 15 },
+      ]
+    : undefined;
+
+  const stream = client.messages.stream({
+    model: MODEL,
+    max_tokens: 64000,
+    thinking: { type: "adaptive" },
+    system: RUNNER_SYSTEM,
+    messages: [
+      { role: "user", content: buildUserPrompt(role, c, datasets, recentReports) },
+    ],
+    ...(tools ? { tools } : {}),
+  });
+
+  const final = await stream.finalMessage();
+  const text = final.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("\n");
+
+  const [report] = await db
+    .insert(schema.reports)
+    .values({
+      clientId,
+      role: role.key,
+      content: text,
+      usage: {
+        input_tokens: final.usage.input_tokens,
+        output_tokens: final.usage.output_tokens,
+        cache_read_input_tokens: final.usage.cache_read_input_tokens,
+      },
+    })
+    .returning();
+
+  const proposed = parseActions(text);
+  for (const a of proposed) {
+    await db.insert(schema.actions).values({
+      clientId,
+      reportId: report.id,
+      channel: a.channel,
+      action: a.action,
+      params: a.params,
+      risk: a.risk,
+      status: "pending",
+    });
+  }
+
+  return { reportId: report.id, actionsQueued: proposed.length, usage: final.usage };
+}
