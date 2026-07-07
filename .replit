@@ -11,6 +11,7 @@ channel = "stable-25_05"
 
 [userenv.shared]
 ADMIN_TOKEN = "515a6d589f8c719fe0065fdb8cbd3b2a2318c96e98dc0ede"
+JWT_SECRET = "61d125a3c5883d06d4ae261a8f6d53ef8748ccbb0978975cb72012c13a98772b"
 
 [workflows]
 runButton = "Project"
@@ -28,13 +29,13 @@ args = "Start application"
 name = "Start application"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd claude-marketing-agency-claude-t9jrpu/saas && PORT=5000 npm run dev"
 waitForPort = 5000
-
-[workflows.workflow.metadata]
-outputType = "webview"
 
 [[ports]]
 localPort = 5000

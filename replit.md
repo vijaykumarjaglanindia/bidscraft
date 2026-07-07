@@ -1,26 +1,25 @@
 # Claude Marketing Agency
 
 ## Overview
-Multi-client AI marketing agency platform imported from GitHub. Claude runs 12+ agency roles (media buying, SEO, competitor research, creative, backlinks, AI visibility) per client, on demand or on cron schedules, with a human-approved action queue.
+Multi-client AI marketing agency platform imported from GitHub. Claude runs 12+ agency roles (media buying, SEO, competitor research, creative, backlinks, AI visibility) per client, on demand or on cron schedules, with a human-approved action queue and customer sign-up/sign-in.
 
-## Project layout
-- `claude-marketing-agency-claude-t9jrpu/saas/` — the API backend: Express + TypeScript (tsx) + Drizzle ORM + PostgreSQL. Serves the legacy admin dashboard from `saas/public/`, the API under `/api`, and customer auth/billing under `/auth` + `/billing`.
-- `claude-marketing-agency-claude-t9jrpu/web/` — the Next.js marketing site (SEO): landing, pricing, blog, signup/login funnel.
-- `claude-marketing-agency-claude-t9jrpu/app/` — the React (Vite) dashboard tool.
-- `claude-marketing-agency-claude-t9jrpu/marketing/claude-agency/` — agency playbook docs (onboarding template, action policy, schedules).
-- Full deploy guide: `claude-marketing-agency-claude-t9jrpu/DEPLOY-replit.md`.
+## Project layout (all under `claude-marketing-agency-claude-t9jrpu/`)
+- `saas/` — the Express + TypeScript (tsx) + Drizzle ORM + PostgreSQL API. Serves the admin dashboard from `saas/public/` and the API under `/api`; customer auth under `/auth` (JWT).
+- `app/` — React customer dashboard (separate deployable).
+- `web/` — Next.js marketing/SEO site (separate deployable).
+- `marketing/claude-agency/` — agency playbook docs.
+- `DEPLOY-replit.md` — upstream deployment notes (multi-deployment layout).
 
 ## Running in Replit
-- Workflow "Start application" runs `PORT=5000 npm run dev` inside the `saas/` directory (Express binds all interfaces; single port serves both frontend and API).
+- Workflow "Start application" runs `PORT=5000 npm run dev` inside `claude-marketing-agency-claude-t9jrpu/saas/` (single port serves dashboard + API).
 - Database: Replit built-in PostgreSQL via `DATABASE_URL`; schema managed with `npm run db:push` (drizzle-kit).
-- Deployment: VM target, same command via `npm run start`. On a VM, set
-  `SCHEDULER_MODE=inprocess` to run cron schedules in memory; the default
-  (`external`) expects a Scheduled Deployment running `npm run tick` instead
-  (required if you move to Autoscale).
+- Deployment (current): VM target running the saas API on port 5000. Upstream docs suggest a multi-deployment setup (web/app/saas + scheduled tick) if needed later.
+- Auth smoke test: `cd claude-marketing-agency-claude-t9jrpu/saas && BASE_URL=http://localhost:5000 ADMIN_TOKEN=$ADMIN_TOKEN bash scripts/smoke-auth.sh`.
 
 ## Configuration
-- `ADMIN_TOKEN` (env var, shared): bearer token for the API and dashboard login. A generated value is set; user can change it in Secrets.
-- Anthropic access: the runner (`saas/src/engine/runner.ts`) uses `ANTHROPIC_API_KEY` if set, otherwise falls back to Replit AI Integrations vars (`AI_INTEGRATIONS_ANTHROPIC_API_KEY` / `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`). Neither is configured yet — user said they will provide their own key later; Replit AI setup is blocked on account phone verification.
+- `ADMIN_TOKEN` (env var, shared): operator bearer token for the API and admin dashboard.
+- `JWT_SECRET` (env var, shared): signs customer session tokens; generated value set.
+- Anthropic access: the runner uses `ANTHROPIC_API_KEY` if set, otherwise falls back to Replit AI Integrations vars (`AI_INTEGRATIONS_ANTHROPIC_API_KEY` / `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`). Neither is configured yet — user will provide their own key later; Replit AI setup is blocked on account phone verification.
 
 ## User preferences
 - Always sync code to the GitHub repo (`vijaykumarjaglanindia/bidscraft`, branch `main`): after completing changes, push `main` to `origin` using the GitHub connection token.
