@@ -13,6 +13,10 @@ saas/  npm run tick        → Scheduled Deployment       every 15 min
 Replit PostgreSQL          → DATABASE_URL for saas
 ```
 
+The project lives in `claude-marketing-agency-claude-t9jrpu/` inside the repo,
+so each deployment's **Root directory** must include that prefix (e.g. Root =
+`claude-marketing-agency-claude-t9jrpu/saas`).
+
 ## 0. Database
 
 Create a **Replit PostgreSQL** database. Copy its connection string — you'll use
@@ -25,7 +29,7 @@ npm run db:push   # creates all tables
 
 ## 1. Backend API — `saas/` (Autoscale Deployment)
 
-- **Root**: `saas`
+- **Root**: `claude-marketing-agency-claude-t9jrpu/saas`
 - **Build**: `npm install`
 - **Run**: `npm start`
 - **Env**:
@@ -47,7 +51,7 @@ npm run db:push   # creates all tables
 
 The site is fully static (SSG) but ships as a Next server; Autoscale runs it fine.
 
-- **Root**: `web`
+- **Root**: `claude-marketing-agency-claude-t9jrpu/web`
 - **Build**: `npm install && npm run build`
 - **Run**: `npm start`
 - **Env**:
@@ -62,7 +66,7 @@ going live.
 
 Pure static bundle — use a **Static Deployment** (cheapest).
 
-- **Root**: `app`
+- **Root**: `claude-marketing-agency-claude-t9jrpu/app`
 - **Build**: `npm install && npm run build`
 - **Public dir**: `dist`
 - **Env (build-time)**:
