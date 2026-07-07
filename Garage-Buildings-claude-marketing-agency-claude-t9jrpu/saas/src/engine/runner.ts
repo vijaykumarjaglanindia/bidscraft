@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { desc, eq, and, gte } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
+import { creditsForUsage, debitCredits } from "../billing/credits.js";
 
 // Uses ANTHROPIC_API_KEY when set; otherwise falls back to Replit AI
 // Integrations credentials (AI_INTEGRATIONS_ANTHROPIC_*) when available.
@@ -231,5 +232,18 @@ export async function runRole(role: RoleDef, clientId: number) {
     });
   }
 
-  return { reportId: report.id, actionsQueued: proposed.length, usage: final.usage };
+  // Meter credits against the owning account (multi-tenant mode). The single
+  // admin/free tier has no accountId, so this is a no-op there.
+  let creditsSpent = 0;
+  if (c.accountId) {
+    creditsSpent = creditsForUsage(final.usage);
+    await debitCredits(c.accountId, creditsSpent, "role_run", report.id, { role: role.key });
+  }
+
+  return {
+    reportId: report.id,
+    actionsQueued: proposed.length,
+    usage: final.usage,
+    creditsSpent,
+  };
 }

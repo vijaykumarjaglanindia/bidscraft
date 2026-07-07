@@ -14,11 +14,32 @@ multi-client SaaS platform.
 |---|---|---|
 | Role skills (the AI brains) | `.claude/skills/marketing-*` | 12 client-agnostic role prompts — single source of truth, used by both Claude Code sessions and the SaaS runner |
 | Agency playbook | `marketing/claude-agency/` | Client onboarding template, action policy, approval queue, schedules, setup docs |
-| SaaS platform | `saas/` | Express + TypeScript + Postgres app: multi-client onboarding, Claude-API role runner with live web research, reports, action-approval queue, cron scheduling, admin dashboard |
+| API backend | `saas/` | Express + TypeScript + Postgres: multi-tenant accounts/users (JWT), the Claude-API role runner, reports, action-approval queue, cron scheduling, credit metering, Stripe billing + connection tracking |
+| Money website (SEO) | `web/` | Next.js marketing site — landing, product, pricing, and blog pages built for SEO (SSG, structured data, sitemap). Reads pricing from the API |
+| Tool (dashboard) | `app/` | React + Vite single-page app — the operator/customer dashboard that drives the `saas/` API |
 
 ## Start here
 
+- The money website (marketing/SEO): `web/README.md`
+- The dashboard tool: `app/README.md`
+- The API backend & platform: `saas/README.md`
 - Running roles from Claude Code / Cowork: `marketing/claude-agency/README.md`
-- Running the multi-client platform: `saas/README.md`
 - Onboarding a client: fill `marketing/claude-agency/context/ACCOUNT_CONTEXT.md`
-  (file workflow) or create the client in the SaaS dashboard (platform workflow)
+  (file workflow) or create the client in the dashboard (platform workflow)
+
+## Local dev (three processes)
+
+```sh
+# 1. API backend
+cd saas && npm install && cp .env.example .env   # set keys, then:
+npm run db:push && npm run dev                    # :3000
+
+# 2. Money website
+cd web && npm install && npm run dev              # :3000 (Next) — set a different PORT if needed
+
+# 3. Dashboard tool
+cd app && npm install && npm run dev              # :5173 (Vite)
+```
+
+Point `app/.env` `VITE_API_BASE` at the backend and add both origins to the
+backend's `CORS_ORIGINS`.

@@ -44,22 +44,59 @@ npm run db:push        # create tables
 npm run dev            # http://localhost:3000 → dashboard
 ```
 
-## API (all under /api, Authorization: Bearer <ADMIN_TOKEN>)
+## Surfaces & clients
+
+This backend serves three frontends in the monorepo:
+
+- **`../web`** — the Next.js marketing site (SEO). Reads the public pricing via
+  `GET /billing/plans`.
+- **`../app`** — the React dashboard tool. Uses the admin token against `/api`.
+- **`public/index.html`** — the original zero-build dashboard, still served.
+
+Set `CORS_ORIGINS` to the origins those apps run on.
+
+## API
+
+### Internal operator surface — `/api`, `Authorization: Bearer <ADMIN_TOKEN>`
 
 | Method & path | Purpose |
 |---|---|
 | `GET /roles` | List the 12 runnable roles |
 | `GET/POST /clients`, `PATCH /clients/:id` | Client onboarding (context JSON + `configured` flag) |
-| `POST /clients/:id/run/:role` | Run a role now → `{reportId, actionsQueued, usage}` |
+| `POST /clients/:id/run/:role` | Run a role now → `{reportId, actionsQueued, usage, creditsSpent}` |
 | `POST /clients/:id/datasets` (multipart) | Upload ad-platform CSV exports |
 | `GET /clients/:id/reports`, `GET /reports/:id` | Reports |
-| `GET /clients/:id/actions`, `POST /actions/:id/approve|reject|execute` | Action queue |
+| `GET /clients/:id/actions`, `POST /actions/:id/approve\|reject\|execute` | Action queue |
 | `GET/POST /clients/:id/schedules`, `PATCH /schedules/:id` | Cron schedules (UTC) |
+| `GET/POST /clients/:id/connections`, `PATCH/DELETE /connections/:id` | Ad-platform connection state |
 
-## Roadmap to paid tiers
+### Customer surface — user auth & billing
 
-1. Ad-platform read APIs (Google Ads / Meta) → data-driven roles go live without CSVs
-2. Write APIs behind the executor → approved actions apply automatically
-3. Real auth (per-user, per-client roles) + client-facing read-only portal
-4. Email/Slack delivery of scheduled reports
-5. Billing (Stripe) once out of the free tier
+| Method & path | Auth | Purpose |
+|---|---|---|
+| `POST /auth/signup`, `POST /auth/login`, `GET /auth/me` | JWT | Account + owner user, email/password sessions |
+| `GET /billing/plans` | public | Pricing catalog (drives the marketing site) |
+| `GET /billing/account` | JWT | Subscription snapshot + credit balance |
+| `POST /billing/checkout`, `POST /billing/portal` | JWT | Stripe Checkout / billing portal (501 until Stripe configured) |
+| `POST /billing/webhook` | Stripe sig | Subscription lifecycle → plan + credit grants |
+
+## Data model
+
+`accounts` (tenant + plan + Stripe linkage) · `users` (email/password, JWT) ·
+`clients` (owned by an account) · `reports` · `actions` (approval queue) ·
+`datasets` · `schedules` · `connections` (per-client ad-platform state) ·
+`credit_ledger` (append-only; balance = sum of deltas, debited per role run).
+
+## Roadmap to fully-managed tiers
+
+Built: multi-tenant accounts/users (JWT), plan catalog, credit metering,
+Stripe checkout/portal/webhook scaffolding (needs keys), connection tracking.
+Remaining:
+
+1. **Ad-platform OAuth + read APIs** (`src/integrations/googleAds.ts`, `meta.ts`,
+   then TikTok/LinkedIn) → data roles go live without CSV uploads.
+2. **Write APIs behind the executor** → approved actions apply automatically
+   (still policy-gated). Turns off the `501` on `/actions/:id/execute`.
+3. **SEO guarantee tracking** — rank/DA/traffic monitoring to back the SEO tier.
+4. **Shopify Autopilot** — Shopify app + store-optimization role set.
+5. Email/Slack delivery of scheduled reports; Claude chat ("chat with your account").

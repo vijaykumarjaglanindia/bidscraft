@@ -4,20 +4,61 @@ import type { NextFunction, Request, Response } from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { api } from "./routes/api.js";
+import { auth } from "./routes/auth.js";
+import { billing, billingWebhook } from "./routes/billing.js";
+import { connections } from "./routes/connections.js";
 import { requireAdmin } from "./auth.js";
 import { reloadSchedules } from "./engine/scheduler.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
+// CORS — the React tool (app/) and Next.js site (web/) call this API from other
+// origins. Allowed origins come from CORS_ORIGINS (comma-separated); default to
+// the local dev ports. Reflects only allowed origins; supports the bearer flow.
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ?? "http://localhost:5173,http://localhost:3000"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+  if (req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
+// Stripe webhook needs the raw body for signature verification, so it is
+// registered BEFORE the JSON body parser and outside the admin guard (it
+// authenticates via the Stripe signature instead).
+app.post("/billing/webhook", express.raw({ type: "application/json" }), billingWebhook);
+
 app.use(express.json({ limit: "5mb" }));
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
+
+// Customer-facing surfaces (JWT user auth, guarded inside each router):
+app.use("/auth", auth);
+app.use("/billing", billing);
+
+// Internal operator surface (single admin token):
 app.use("/api", requireAdmin, api);
+app.use("/api", requireAdmin, connections);
+
 app.use(express.static(path.join(here, "..", "public")));
 
-// Central error handler — catches rejections forwarded by the async wrapper in
-// routes/api.ts so failed requests return JSON instead of hanging.
+// Central error handler — catches rejections forwarded by the async wrappers in
+// the route modules so failed requests return JSON instead of hanging.
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("[api] unhandled error:", err);
   if (res.headersSent) return;
