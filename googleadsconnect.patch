@@ -1,0 +1,542 @@
+From b8d82f119d6584a99412696385ec7e9596ebe947 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 7 Jul 2026 19:35:42 +0000
+Subject: [PATCH] Add live Google Ads account connection (OAuth + live
+ search-terms read)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Implements Path B for Google Ads: connect a real ad account via OAuth and pull
+live data so data-driven roles don't need CSV uploads.
+
+- src/integrations/crypto.ts — AES-256-GCM encryption for OAuth refresh tokens
+  at rest (CONNECTION_ENC_KEY).
+- src/integrations/googleOAuth.ts — consent URL, code exchange, and access-token
+  refresh against Google's OAuth endpoints (GOOGLE_ADS_CLIENT_ID/SECRET,
+  GOOGLE_OAUTH_REDIRECT_URI).
+- src/routes/oauth.ts — POST /api/connections/google/start (authed, per-account
+  scoped) returns the consent URL with a signed 10-min state; GET
+  /oauth/google/callback (public) exchanges the code, stores the encrypted
+  refresh token on the client's google_ads connection, and redirects back to
+  the app with a status.
+- googleAds.ts — readSearchTermsCsv(): refreshes an access token and queries the
+  Google Ads API (searchStream + GAQL over search_term_view, last 30 days),
+  returning a CSV in the shape the search-terms role expects.
+- runner.ts — data-driven roles now pull live Google Ads search terms when a
+  read-enabled connection exists, prepended to any uploaded datasets;
+  best-effort, falls back to CSV on any error.
+- .env.example documents the Google OAuth + developer-token + encryption vars.
+
+All server-side; live API calls require the Google Ads developer token and a
+connected account, which can't be exercised here. Verified: typecheck; server
+boots; OAuth start returns a clear 501 until configured; callback redirects;
+refresh-token encryption round-trips; auth smoke test still passes.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JTYufV1kFSbrZCJ4oRNHen
+---
+ .../saas/.env.example                         |  20 ++-
+ .../saas/src/engine/runner.ts                 |  47 ++++++-
+ .../saas/src/index.ts                         |   5 +
+ .../saas/src/integrations/crypto.ts           |  34 +++++
+ .../saas/src/integrations/googleAds.ts        |  79 +++++++++++
+ .../saas/src/integrations/googleOAuth.ts      |  82 +++++++++++
+ .../saas/src/routes/oauth.ts                  | 127 ++++++++++++++++++
+ 7 files changed, 390 insertions(+), 4 deletions(-)
+ create mode 100644 claude-marketing-agency-claude-t9jrpu/saas/src/integrations/crypto.ts
+ create mode 100644 claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleOAuth.ts
+ create mode 100644 claude-marketing-agency-claude-t9jrpu/saas/src/routes/oauth.ts
+
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/.env.example b/claude-marketing-agency-claude-t9jrpu/saas/.env.example
+index 4bfc10c..1448623 100644
+--- a/claude-marketing-agency-claude-t9jrpu/saas/.env.example
++++ b/claude-marketing-agency-claude-t9jrpu/saas/.env.example
+@@ -66,11 +66,25 @@ NEXT_PUBLIC_APP_URL=http://localhost:5173
+ # only once a provider below is credentialed and you intend real writes.
+ SIMULATE_EXECUTION=true
+ 
+-# Per-platform write credentials (optional; each provider stays in simulation
+-# until its keys AND a write-enabled connection with an account id exist).
+-# GOOGLE_ADS_DEVELOPER_TOKEN=
++# --- Google Ads live connection (OAuth + live read) ---
++
++# OAuth 2.0 client from Google Cloud Console (Web application). The redirect URI
++# registered there must exactly match GOOGLE_OAUTH_REDIRECT_URI.
+ # GOOGLE_ADS_CLIENT_ID=
+ # GOOGLE_ADS_CLIENT_SECRET=
++# GOOGLE_OAUTH_REDIRECT_URI=https://<your-app-url>/oauth/google/callback
++
++# Google Ads API developer token (from your Google Ads manager account).
++# GOOGLE_ADS_DEVELOPER_TOKEN=
++# If the connected account sits under a manager (MCC), set its id (digits only).
++# GOOGLE_ADS_LOGIN_CUSTOMER_ID=
++
++# Key that encrypts stored OAuth refresh tokens at rest (any long string).
++# Required before any account can be connected. Generate: openssl rand -hex 32
++# CONNECTION_ENC_KEY=
++
++# Per-platform WRITE credentials (optional; each provider stays in simulation
++# until its keys AND a write-enabled connection with an account id exist).
+ # META_APP_ID=
+ # META_APP_SECRET=
+ # TIKTOK_APP_ID=
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/engine/runner.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/engine/runner.ts
+index 4733167..4760acc 100644
+--- a/claude-marketing-agency-claude-t9jrpu/saas/src/engine/runner.ts
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/engine/runner.ts
+@@ -3,6 +3,8 @@ import { desc, eq, and, gte } from "drizzle-orm";
+ import { db, schema } from "../db/index.js";
+ import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
+ import { creditsForUsage, debitCredits } from "../billing/credits.js";
++import { readSearchTermsCsv } from "../integrations/googleAds.js";
++import { decryptSecret } from "../integrations/crypto.js";
+ 
+ // Uses ANTHROPIC_API_KEY when set; otherwise falls back to Replit AI
+ // Integrations credentials (AI_INTEGRATIONS_ANTHROPIC_*) when available.
+@@ -165,6 +167,49 @@ export async function runRole(role: RoleDef, clientId: number) {
+         .limit(5)
+     : [];
+ 
++  // Pull live Google Ads data when the client has a connected account, so
++  // data-driven roles don't depend on CSV uploads. Best-effort — on any failure
++  // we fall back to whatever was uploaded.
++  const liveDatasets: { kind: string; filename: string; content: string }[] = [];
++  if (role.needsAdData) {
++    const [gconn] = await db
++      .select()
++      .from(schema.connections)
++      .where(
++        and(
++          eq(schema.connections.clientId, clientId),
++          eq(schema.connections.provider, "google_ads"),
++        ),
++      );
++    if (gconn?.refreshTokenEnc && (gconn.status === "read_only" || gconn.status === "write_enabled")) {
++      try {
++        const refresh = decryptSecret(gconn.refreshTokenEnc);
++        const csv = await readSearchTermsCsv(
++          {
++            id: gconn.id,
++            provider: gconn.provider,
++            status: gconn.status,
++            externalAccountId: gconn.externalAccountId,
++          },
++          refresh,
++        );
++        if (csv) {
++          liveDatasets.push({
++            kind: "search_terms",
++            filename: `google-ads-live (customer ${gconn.externalAccountId})`,
++            content: csv,
++          });
++        }
++      } catch (err) {
++        console.error(
++          `[runner] live Google Ads read failed for client ${clientId}:`,
++          err instanceof Error ? err.message : err,
++        );
++      }
++    }
++  }
++  const allDatasets = [...liveDatasets, ...datasets];
++
+   // Weekly summary synthesizes the last 7 days of other reports.
+   const recentReports =
+     role.key === "weekly-summary"
+@@ -194,7 +239,7 @@ export async function runRole(role: RoleDef, clientId: number) {
+     thinking: { type: "adaptive" },
+     system: RUNNER_SYSTEM,
+     messages: [
+-      { role: "user", content: buildUserPrompt(role, c, datasets, recentReports) },
++      { role: "user", content: buildUserPrompt(role, c, allDatasets, recentReports) },
+     ],
+     ...(tools ? { tools } : {}),
+   });
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/index.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/index.ts
+index df86a16..f9a5c4e 100644
+--- a/claude-marketing-agency-claude-t9jrpu/saas/src/index.ts
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/index.ts
+@@ -7,6 +7,7 @@ import { api } from "./routes/api.js";
+ import { auth } from "./routes/auth.js";
+ import { billing, billingWebhook } from "./routes/billing.js";
+ import { connections } from "./routes/connections.js";
++import { oauthConnect, googleOAuthCallback } from "./routes/oauth.js";
+ import { requireAuth } from "./auth/authorize.js";
+ import { reloadSchedules } from "./engine/scheduler.js";
+ 
+@@ -47,6 +48,9 @@ app.use(express.json({ limit: "5mb" }));
+ 
+ app.get("/health", (_req, res) => res.json({ ok: true }));
+ 
++// Public OAuth callback (Google redirects the browser here after consent).
++app.get("/oauth/google/callback", googleOAuthCallback);
++
+ // Customer-facing surfaces (JWT user auth, guarded inside each router):
+ app.use("/auth", auth);
+ app.use("/billing", billing);
+@@ -55,6 +59,7 @@ app.use("/billing", billing);
+ // (user JWT). Each route scopes data to the caller's account (see routes).
+ app.use("/api", requireAuth, api);
+ app.use("/api", requireAuth, connections);
++app.use("/api", requireAuth, oauthConnect);
+ 
+ app.use(express.static(path.join(here, "..", "public")));
+ 
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/crypto.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/crypto.ts
+new file mode 100644
+index 0000000..9836c21
+--- /dev/null
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/crypto.ts
+@@ -0,0 +1,34 @@
++import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
++
++// AES-256-GCM encryption for OAuth refresh tokens at rest. The key comes from
++// CONNECTION_ENC_KEY (any string; hashed to 32 bytes). Rotating the key
++// invalidates stored tokens — users just reconnect.
++
++function key(): Buffer {
++  const secret = process.env.CONNECTION_ENC_KEY;
++  if (!secret) {
++    throw new Error("CONNECTION_ENC_KEY is not set — required to store account credentials");
++  }
++  return createHash("sha256").update(secret).digest();
++}
++
++// Returns iv:tag:ciphertext, all hex.
++export function encryptSecret(plain: string): string {
++  const iv = randomBytes(12);
++  const cipher = createCipheriv("aes-256-gcm", key(), iv);
++  const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
++  const tag = cipher.getAuthTag();
++  return `${iv.toString("hex")}:${tag.toString("hex")}:${enc.toString("hex")}`;
++}
++
++export function decryptSecret(payload: string): string {
++  const [ivHex, tagHex, dataHex] = payload.split(":");
++  if (!ivHex || !tagHex || !dataHex) throw new Error("malformed encrypted secret");
++  const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(ivHex, "hex"));
++  decipher.setAuthTag(Buffer.from(tagHex, "hex"));
++  return Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()]).toString("utf8");
++}
++
++export function encryptionConfigured(): boolean {
++  return Boolean(process.env.CONNECTION_ENC_KEY);
++}
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleAds.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleAds.ts
+index 9779731..0ebfac6 100644
+--- a/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleAds.ts
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleAds.ts
+@@ -1,5 +1,6 @@
+ import type { ChannelProvider, ActionToExecute, ConnectionRow } from "./types.js";
+ import { LiveNotConfiguredError } from "./types.js";
++import { accessTokenFromRefresh } from "./googleOAuth.js";
+ 
+ // Google Ads write integration. Allowed actions mirror the ACTION_POLICY LOW +
+ // MEDIUM tiers for Google. The live() method is where the Google Ads API
+@@ -38,3 +39,81 @@ export const googleAds: ChannelProvider = {
+     throw new LiveNotConfiguredError("google_ads");
+   },
+ };
++
++// ---------------------------------------------------------------------------
++// Live READ — pull the search-terms report so data-driven roles get real
++// numbers without a CSV upload. Requires GOOGLE_ADS_DEVELOPER_TOKEN plus the
++// connection's decrypted refresh token and its externalAccountId (the Google
++// Ads customer id, digits only).
++// ---------------------------------------------------------------------------
++
++const API_VERSION = "v17";
++
++const SEARCH_TERMS_GAQL = `
++  SELECT
++    search_term_view.search_term,
++    segments.keyword.info.text,
++    campaign.name,
++    metrics.clicks,
++    metrics.cost_micros,
++    metrics.conversions
++  FROM search_term_view
++  WHERE segments.date DURING LAST_30_DAYS
++  ORDER BY metrics.cost_micros DESC
++  LIMIT 500
++`;
++
++interface SearchTermRow {
++  searchTermView?: { searchTerm?: string };
++  segments?: { keyword?: { info?: { text?: string } } };
++  campaign?: { name?: string };
++  metrics?: { clicks?: string; costMicros?: string; conversions?: number };
++}
++
++// Returns a CSV string in the shape the search-terms role expects, or null if
++// live read isn't configured for this connection.
++export async function readSearchTermsCsv(
++  connection: ConnectionRow,
++  refreshToken: string,
++): Promise<string | null> {
++  const devToken = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
++  const customerId = connection.externalAccountId?.replace(/\D/g, "");
++  if (!devToken || !customerId) return null;
++
++  const accessToken = await accessTokenFromRefresh(refreshToken);
++  const headers: Record<string, string> = {
++    Authorization: `Bearer ${accessToken}`,
++    "developer-token": devToken,
++    "Content-Type": "application/json",
++  };
++  // Manager (MCC) accounts must pass login-customer-id.
++  if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) {
++    headers["login-customer-id"] = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID.replace(/\D/g, "");
++  }
++
++  const res = await fetch(
++    `https://googleads.googleapis.com/${API_VERSION}/customers/${customerId}/googleAds:searchStream`,
++    { method: "POST", headers, body: JSON.stringify({ query: SEARCH_TERMS_GAQL }) },
++  );
++  if (!res.ok) {
++    throw new Error(`Google Ads searchStream failed: ${res.status} ${await res.text()}`);
++  }
++
++  // searchStream returns an array of batches, each with `results`.
++  const batches = (await res.json()) as Array<{ results?: SearchTermRow[] }>;
++  const rows = batches.flatMap((b) => b.results ?? []);
++  const header = "search_term,matched_keyword,campaign,clicks,cost,conversions";
++  const csv = rows.map((r) => {
++    const cost = r.metrics?.costMicros ? Number(r.metrics.costMicros) / 1_000_000 : 0;
++    const cells = [
++      r.searchTermView?.searchTerm ?? "",
++      r.segments?.keyword?.info?.text ?? "",
++      r.campaign?.name ?? "",
++      r.metrics?.clicks ?? "0",
++      cost.toFixed(2),
++      String(r.metrics?.conversions ?? 0),
++    ].map((c) => `"${String(c).replace(/"/g, '""')}"`);
++    return cells.join(",");
++  });
++  return [header, ...csv].join("\n");
++}
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleOAuth.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleOAuth.ts
+new file mode 100644
+index 0000000..2a6598a
+--- /dev/null
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/integrations/googleOAuth.ts
+@@ -0,0 +1,82 @@
++// Google OAuth 2.0 for the Google Ads API. Uses the installed/web OAuth client
++// (GOOGLE_ADS_CLIENT_ID / _SECRET) to obtain a long-lived refresh token per
++// connected ad account, which we then exchange for short-lived access tokens
++// on each API call.
++
++const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
++const TOKEN_URL = "https://oauth2.googleapis.com/token";
++const ADWORDS_SCOPE = "https://www.googleapis.com/auth/adwords";
++
++export function googleOAuthConfigured(): boolean {
++  return Boolean(
++    process.env.GOOGLE_ADS_CLIENT_ID &&
++      process.env.GOOGLE_ADS_CLIENT_SECRET &&
++      process.env.GOOGLE_OAUTH_REDIRECT_URI,
++  );
++}
++
++function requireConfig() {
++  if (!googleOAuthConfigured()) {
++    throw new Error(
++      "Google OAuth is not configured — set GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, and GOOGLE_OAUTH_REDIRECT_URI",
++    );
++  }
++}
++
++// The consent-screen URL. `state` is our signed CSRF/identity token.
++export function consentUrl(state: string): string {
++  requireConfig();
++  const params = new URLSearchParams({
++    client_id: process.env.GOOGLE_ADS_CLIENT_ID!,
++    redirect_uri: process.env.GOOGLE_OAUTH_REDIRECT_URI!,
++    response_type: "code",
++    scope: ADWORDS_SCOPE,
++    access_type: "offline", // ask for a refresh token
++    prompt: "consent", // force refresh-token issuance on reconnect
++    state,
++  });
++  return `${AUTH_URL}?${params.toString()}`;
++}
++
++interface TokenResponse {
++  access_token: string;
++  refresh_token?: string;
++  expires_in: number;
++  token_type: string;
++}
++
++// Exchange an authorization code (from the callback) for tokens.
++export async function exchangeCode(code: string): Promise<TokenResponse> {
++  requireConfig();
++  const res = await fetch(TOKEN_URL, {
++    method: "POST",
++    headers: { "Content-Type": "application/x-www-form-urlencoded" },
++    body: new URLSearchParams({
++      code,
++      client_id: process.env.GOOGLE_ADS_CLIENT_ID!,
++      client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET!,
++      redirect_uri: process.env.GOOGLE_OAUTH_REDIRECT_URI!,
++      grant_type: "authorization_code",
++    }),
++  });
++  if (!res.ok) throw new Error(`Google token exchange failed: ${res.status} ${await res.text()}`);
++  return (await res.json()) as TokenResponse;
++}
++
++// Trade a stored refresh token for a fresh access token (per API call).
++export async function accessTokenFromRefresh(refreshToken: string): Promise<string> {
++  requireConfig();
++  const res = await fetch(TOKEN_URL, {
++    method: "POST",
++    headers: { "Content-Type": "application/x-www-form-urlencoded" },
++    body: new URLSearchParams({
++      refresh_token: refreshToken,
++      client_id: process.env.GOOGLE_ADS_CLIENT_ID!,
++      client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET!,
++      grant_type: "refresh_token",
++    }),
++  });
++  if (!res.ok) throw new Error(`Google token refresh failed: ${res.status} ${await res.text()}`);
++  const data = (await res.json()) as TokenResponse;
++  return data.access_token;
++}
+diff --git a/claude-marketing-agency-claude-t9jrpu/saas/src/routes/oauth.ts b/claude-marketing-agency-claude-t9jrpu/saas/src/routes/oauth.ts
+new file mode 100644
+index 0000000..f201ad3
+--- /dev/null
++++ b/claude-marketing-agency-claude-t9jrpu/saas/src/routes/oauth.ts
+@@ -0,0 +1,127 @@
++import { Router } from "express";
++import type { Request, Response, NextFunction } from "express";
++import jwt from "jsonwebtoken";
++import { and, eq } from "drizzle-orm";
++import { db, schema } from "../db/index.js";
++import { accountScope } from "../auth/authorize.js";
++import { consentUrl, exchangeCode, googleOAuthConfigured } from "../integrations/googleOAuth.js";
++import { encryptSecret, encryptionConfigured } from "../integrations/crypto.js";
++
++// Google Ads account connection via OAuth. `start` (under the authed /api
++// surface) returns the consent URL; the browser completes consent at Google
++// and is redirected to the public `callback`, which stores the encrypted
++// refresh token on a connection row for the client.
++
++export const oauthConnect = Router();
++
++const h =
++  (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) =>
++  (req: Request, res: Response, next: NextFunction) =>
++    Promise.resolve(fn(req, res, next)).catch(next);
++
++interface OAuthState {
++  clientId: number;
++  customerId: string;
++  purpose: "google_oauth";
++}
++
++function appUrl(): string {
++  return (process.env.NEXT_PUBLIC_APP_URL || "/").replace(/\/$/, "") || "/";
++}
++
++// POST /api/connections/google/start  { clientId, customerId }
++oauthConnect.post(
++  "/connections/google/start",
++  h(async (req, res) => {
++    if (!googleOAuthConfigured() || !encryptionConfigured() || !process.env.JWT_SECRET) {
++      res.status(501).json({
++        error:
++          "Google connection isn't configured on the server. Set GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_OAUTH_REDIRECT_URI, CONNECTION_ENC_KEY (and JWT_SECRET).",
++      });
++      return;
++    }
++    const clientId = Number(req.body?.clientId);
++    const customerId = String(req.body?.customerId ?? "").replace(/\D/g, "");
++    if (!Number.isInteger(clientId) || clientId <= 0) {
++      res.status(400).json({ error: "valid clientId is required" });
++      return;
++    }
++    if (!customerId) {
++      res.status(400).json({ error: "customerId (your Google Ads account id, digits only) is required" });
++      return;
++    }
++    const [c] = await db
++      .select({ accountId: schema.clients.accountId })
++      .from(schema.clients)
++      .where(eq(schema.clients.id, clientId));
++    if (!c) {
++      res.status(404).json({ error: "client not found" });
++      return;
++    }
++    const scope = accountScope(req);
++    if (scope !== null && c.accountId !== scope) {
++      res.status(404).json({ error: "client not found" });
++      return;
++    }
++    const state = jwt.sign(
++      { clientId, customerId, purpose: "google_oauth" } satisfies OAuthState,
++      process.env.JWT_SECRET,
++      { expiresIn: "10m" },
++    );
++    res.json({ url: consentUrl(state) });
++  }),
++);
++
++// GET /oauth/google/callback?code=&state=  — public (Google redirects here).
++export async function googleOAuthCallback(req: Request, res: Response) {
++  const back = (params: string) => res.redirect(`${appUrl()}?${params}`);
++  const { code, state, error } = req.query;
++  if (error) return back(`connected=google&status=error&reason=${encodeURIComponent(String(error))}`);
++  if (!code || !state || !process.env.JWT_SECRET) return back("connected=google&status=error&reason=missing_params");
++
++  try {
++    const claims = jwt.verify(String(state), process.env.JWT_SECRET) as OAuthState;
++    if (claims.purpose !== "google_oauth") throw new Error("invalid state");
++
++    const tokens = await exchangeCode(String(code));
++    if (!tokens.refresh_token) {
++      // Google only returns a refresh token on first consent; force reconsent.
++      return back("connected=google&status=error&reason=no_refresh_token");
++    }
++    const enc = encryptSecret(tokens.refresh_token);
++
++    const [existing] = await db
++      .select({ id: schema.connections.id })
++      .from(schema.connections)
++      .where(
++        and(
++          eq(schema.connections.clientId, claims.clientId),
++          eq(schema.connections.provider, "google_ads"),
++        ),
++      );
++    if (existing) {
++      await db
++        .update(schema.connections)
++        .set({
++          externalAccountId: claims.customerId,
++          status: "read_only",
++          refreshTokenEnc: enc,
++          scopes: "adwords",
++          updatedAt: new Date(),
++        })
++        .where(eq(schema.connections.id, existing.id));
++    } else {
++      await db.insert(schema.connections).values({
++        clientId: claims.clientId,
++        provider: "google_ads",
++        externalAccountId: claims.customerId,
++        status: "read_only",
++        refreshTokenEnc: enc,
++        scopes: "adwords",
++      });
++    }
++    return back("connected=google&status=success");
++  } catch (err) {
++    return back(`connected=google&status=error&reason=${encodeURIComponent(err instanceof Error ? err.message : "failed")}`);
++  }
++}
+-- 
+2.43.0
+
