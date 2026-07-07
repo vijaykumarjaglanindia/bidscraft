@@ -71,6 +71,11 @@
 <script>
 let TOKEN = "", CLIENT = null, ROLES = [];
 const $ = (id) => document.getElementById(id);
+// Escape any value before it goes into innerHTML. Client names, role keys, and
+// model-generated action fields are all untrusted and would otherwise be a
+// stored-XSS vector in the admin dashboard.
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const api = (path, opts = {}) =>
   fetch("/api" + path, { ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN, ...(opts.headers || {}) } })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json()).error || r.status); return r.json(); });
@@ -80,7 +85,7 @@ async function init() {
   ROLES = await api("/roles");
   const clients = await api("/clients");
   $("clients").innerHTML = clients.map((c) =>
-    `<button class="client" onclick="pick(${c.id}, this)">${c.name}${c.configured ? "" : " ⏸"}</button>`).join("");
+    `<button class="client" onclick="pick(${c.id}, this)">${esc(c.name)}${c.configured ? "" : " ⏸"}</button>`).join("");
 }
 async function pick(id, el) {
   document.querySelectorAll(".client").forEach((b) => b.classList.remove("active"));
@@ -90,7 +95,7 @@ async function pick(id, el) {
   $("empty").style.display = "none"; $("panel").style.display = "block";
   $("p-title").textContent = CLIENT.name + " — " + CLIENT.website;
   $("p-roles").innerHTML = ROLES.map((r) =>
-    `<button onclick="run('${r.key}')" title="${r.needsAdData ? "uses uploaded CSVs" : r.web ? "uses live web research" : ""}">${r.title}</button>`).join("");
+    `<button onclick="run('${esc(r.key)}')" title="${r.needsAdData ? "uses uploaded CSVs" : r.web ? "uses live web research" : ""}">${esc(r.title)}</button>`).join("");
   await refresh();
 }
 async function refresh() {
@@ -98,11 +103,11 @@ async function refresh() {
     api(`/clients/${CLIENT.id}/actions`), api(`/clients/${CLIENT.id}/reports`),
   ]);
   $("p-actions").innerHTML = "<tr><th>Action</th><th>Channel</th><th>Params</th><th>Status</th><th></th></tr>" +
-    acts.map((a) => `<tr><td>${a.action}</td><td>${a.channel}</td><td><code>${JSON.stringify(a.params).slice(0, 80)}</code></td>
-      <td><span class="pill ${a.status}">${a.status}</span></td>
-      <td>${a.status === "pending" ? `<button onclick="approve(${a.id})">Approve</button> <button onclick="reject(${a.id})">Reject</button>` : a.approvedBy ?? ""}</td></tr>`).join("");
+    acts.map((a) => `<tr><td>${esc(a.action)}</td><td>${esc(a.channel)}</td><td><code>${esc(JSON.stringify(a.params).slice(0, 80))}</code></td>
+      <td><span class="pill ${esc(a.status)}">${esc(a.status)}</span></td>
+      <td>${a.status === "pending" ? `<button onclick="approve(${a.id})">Approve</button> <button onclick="reject(${a.id})">Reject</button>` : esc(a.approvedBy ?? "")}</td></tr>`).join("");
   $("p-reports").innerHTML = "<tr><th>Date</th><th>Role</th><th></th></tr>" +
-    reps.map((r) => `<tr><td>${r.createdAt.slice(0, 16).replace("T", " ")}</td><td>${r.role}</td>
+    reps.map((r) => `<tr><td>${esc(r.createdAt.slice(0, 16).replace("T", " "))}</td><td>${esc(r.role)}</td>
       <td><button onclick="view(${r.id})">View</button></td></tr>`).join("");
 }
 async function run(role) {

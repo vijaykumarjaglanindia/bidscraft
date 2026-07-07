@@ -84,6 +84,29 @@ function buildUserPrompt(
   return parts.join("\n\n---\n\n");
 }
 
+// Extract the `params:` object as a raw string, matching balanced braces so a
+// nested object or a `}` inside a quoted value doesn't truncate the capture
+// (a plain /\{[^}]*\}/ would). Returns undefined if there is no params object.
+function extractParamsObject(entry: string): string | undefined {
+  const start = entry.search(/params:\s*\{/);
+  if (start === -1) return undefined;
+  const open = entry.indexOf("{", start);
+  let depth = 0;
+  let inString: string | null = null;
+  for (let i = open; i < entry.length; i++) {
+    const ch = entry[i];
+    if (inString) {
+      if (ch === "\\") i++; // skip escaped char
+      else if (ch === inString) inString = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") inString = ch;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return entry.slice(open, i + 1);
+  }
+  return undefined; // unbalanced — treat as no params
+}
+
 function parseActions(report: string): Array<{
   channel: string;
   action: string;
@@ -99,7 +122,7 @@ function parseActions(report: string): Array<{
     const channel = /channel:\s*(\S+)/.exec(entry)?.[1];
     const action = /action:\s*(\S+)/.exec(entry)?.[1];
     const risk = /risk:\s*(\S+)/.exec(entry)?.[1] ?? "low";
-    const paramsRaw = /params:\s*(\{[^}]*\})/.exec(entry)?.[1];
+    const paramsRaw = extractParamsObject(entry);
     if (!channel || !action) continue;
     let params: Record<string, unknown> = {};
     if (paramsRaw) {
