@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   api,
   auth,
@@ -9,9 +9,7 @@ import type { AuthUser } from "./api";
 import type { Client, Role } from "./types";
 import { useTheme } from "./lib/useTheme";
 import { Connect } from "./components/Connect";
-import { Sidebar } from "./components/Sidebar";
-import { ClientPanel } from "./components/ClientPanel";
-import { ThemeToggle } from "./components/ThemeToggle";
+import { Workspace } from "./components/Workspace";
 import styles from "./App.module.css";
 
 export default function App() {
@@ -93,11 +91,6 @@ export default function App() {
     setClients((prev) => prev.map((c) => (c.id === client.id ? client : c)));
   }
 
-  const selected = useMemo(
-    () => clients.find((c) => c.id === selectedId) ?? null,
-    [clients, selectedId],
-  );
-
   if (booting) {
     return (
       <div className={styles.booting}>
@@ -120,129 +113,20 @@ export default function App() {
     );
   }
 
-  const accountLabel = account?.name || account?.email || "Operator";
-
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">
-            {BrandMark}
-          </span>
-          <span className={styles.brandText}>
-            <span className={styles.brandName}>Autopilot</span>
-            <span className={styles.brandSub}>Marketing Flight Deck</span>
-          </span>
-        </div>
-
-        <div className={styles.clientScroll}>
-          <Sidebar
-            clients={clients}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onCreated={handleCreated}
-          />
-        </div>
-
-        <div className={styles.sidebarFoot}>
-          <div className={styles.account}>
-            <span className={styles.accountAvatar} aria-hidden="true">
-              {accountLabel.slice(0, 1).toUpperCase()}
-            </span>
-            <span
-              className={styles.accountName}
-              title={account?.email || accountLabel}
-            >
-              {accountLabel}
-            </span>
-          </div>
-          <div className={styles.footActions}>
-            <ThemeToggle theme={theme} onCycle={cycle} />
-            <button type="button" className="ghost sm" onClick={disconnect}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <div className={styles.content}>
-        <header className={styles.topbar}>
-          {selected ? (
-            <>
-              <div className={styles.topIdentity}>
-                <span
-                  className={`${styles.statusDot} ${
-                    selected.configured ? styles.dotLive : styles.dotPaused
-                  }`}
-                  aria-hidden="true"
-                />
-                <div className={styles.topText}>
-                  <h1 className={styles.topName}>{selected.name}</h1>
-                  <a
-                    className={styles.topSite}
-                    href={selected.website}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {selected.website}
-                  </a>
-                </div>
-              </div>
-              <div className={styles.topMeta}>
-                <span
-                  className={`pill ${
-                    selected.configured ? "executed" : "pending"
-                  }`}
-                >
-                  {selected.configured ? "Configured" : "Paused"}
-                </span>
-                <span className={styles.topId}>#{selected.id}</span>
-              </div>
-            </>
-          ) : (
-            <div className={styles.topIdentity}>
-              <span className={styles.eyebrow}>
-                {clients.length} client{clients.length === 1 ? "" : "s"} online
-              </span>
-            </div>
-          )}
-        </header>
-
-        <main className={styles.main}>
-          {selected ? (
-            <ClientPanel
-              key={selected.id}
-              client={selected}
-              roles={roles}
-              onClientUpdated={handleUpdated}
-            />
-          ) : clients.length === 0 ? (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyGlyph} aria-hidden="true">
-                {BrandMark}
-              </span>
-              <h2>Welcome to the flight deck</h2>
-              <p>
-                No clients on the roster yet. Create your first client from the
-                sidebar to start running roles, queueing actions, and pulling
-                live reports.
-              </p>
-            </div>
-          ) : (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyGlyph} aria-hidden="true">
-                {BrandMark}
-              </span>
-              <h2>Select a client</h2>
-              <p>
-                Pick a client from the sidebar to take the controls, or create a
-                new one to get started.
-              </p>
-            </div>
-          )}
-        </main>
-      </div>
-    </div>
+    <Workspace
+      clients={clients}
+      roles={roles}
+      account={account}
+      theme={theme}
+      onCycleTheme={cycle}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+      onCreated={handleCreated}
+      onUpdated={handleUpdated}
+      onSignOut={disconnect}
+      brandMark={BrandMark}
+    />
   );
 }
 

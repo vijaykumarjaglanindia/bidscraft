@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { api, ApiError } from "../api";
+import type { Client } from "../types";
+import { Field, Notice, Spinner } from "./ui";
+import styles from "./ClientSwitcher.module.css";
+
+// Strip protocol / www / trailing slash for a compact host label.
+function siteLabel(website: string): string {
+  return website
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/$/, "");
+}
+
+const CONTEXT_PLACEHOLDER = `{
+  "business": "…",
+  "products": [],
+  "conversions": [],
+  "targets": {},
+  "competitors": [],
+  "brand": { "voice": "", "verifiedClaims": [] }
+}`;
+
+// Compact client control for the sidebar: shows the selected client and opens a
+// menu to switch clients or start "+ New client". The create form (and its
+// exact submit/validation behavior) is preserved from the old sidebar roster.
+export function ClientSwitcher({
+  clients,
+  selectedId,
+  selected,
+  onSelect,
+  onCreated,
+}: {
+  clients: Client[];
+  selectedId: number | null;
+  selected: Client | null;
+  onSelect: (id: number) => void;
+  onCreated: (client: Client) => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  // ---- create-client form state (ported verbatim from Sidebar) ----
+  const [name, setName] = useState("");
+  const [website, setWebsite] = useState("");
+  const [context, setContext] = useState("");
+  const [configured, setConfigured] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the switcher menu on outside click or Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onDown(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  // Escape closes the create modal.
+  useEffect(() => {
+    if (!createOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") closeCreate();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [createOpen]);
+
+  function reset() {
+    setName("");
+    setWebsite("");
+    setContext("");
+    setConfigured(false);
+    setError(null);
+  }
+
+  function openCreate() {
+    setMenuOpen(false);
+    setCreateOpen(true);
+  }
+
+  function closeCreate() {
+    reset();
+    setCreateOpen(false);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(context);
+    } catch {
+      setError("Context must be valid JSON.");
+      return;
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      setError("Context must be a JSON object.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const created = await api.createClient({
+        name: name.trim(),
+        website: website.trim(),
+        context: parsed,
+        configured,
+      });
+      onCreated(created);
+      reset();
+      setCreateOpen(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.wrap} ref={wrapRef}>
+      <span className={styles.eyebrow}>Client</span>
+      <button
+        type="button"
+        className={`${styles.trigger} ${
+          selected && !selected.configured ? styles.triggerPaused : ""
+        }`}
+        onClick={() => setMenuOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+      >
+        <span className={styles.avatar} aria-hidden="true">
+          {selected ? selected.name.trim().slice(0, 1).toUpperCase() || "?" : "•"}
+        </span>
+        <span className={styles.triggerText}>
+          <span className={styles.triggerName}>
+            {selected ? selected.name : "Select a client"}
+          </span>
+          <span className={styles.triggerSite}>
+            {selected
+              ? siteLabel(selected.website)
+              : `${clients.length} on roster`}
+          </span>
+        </span>
+        <span className={styles.chevron} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </button>
+
+      {menuOpen ? (
+        <div className={styles.menu} role="menu">
+          <div className={styles.menuHead}>Roster</div>
+          <div className={styles.list}>
+            {clients.length === 0 ? (
+              <div className={styles.empty}>
+                No clients yet. Add your first from “+ New client”.
+              </div>
+            ) : (
+              clients.map((c) => {
+                const active = c.id === selectedId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    className={`${styles.client} ${
+                      active ? styles.clientActive : ""
+                    } ${c.configured ? "" : styles.clientPaused}`}
+                    onClick={() => {
+                      onSelect(c.id);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <span className={styles.rail} aria-hidden="true" />
+                    <span className={styles.avatarSm} aria-hidden="true">
+                      {c.name.trim().slice(0, 1).toUpperCase() || "?"}
+                    </span>
+                    <span className={styles.clientText}>
+                      <span className={styles.clientName}>{c.name}</span>
+                      <span className={styles.clientSite}>
+                        {siteLabel(c.website)}
+                      </span>
+                    </span>
+                    {!c.configured ? (
+                      <span
+                        className={styles.paused}
+                        title="paused — roles will not run on schedule"
+                      >
+                        ⏸
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+          <button type="button" className={styles.newBtn} onClick={openCreate}>
+            + New client
+          </button>
+        </div>
+      ) : null}
+
+      {createOpen ? (
+        <div className={styles.modalBackdrop} onMouseDown={closeCreate}>
+          <div
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-label="New client"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHead}>
+              <h2 className={styles.modalTitle}>New client</h2>
+              <button
+                type="button"
+                className="ghost sm"
+                onClick={closeCreate}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <form className={styles.form} onSubmit={submit}>
+              <Field label="Client name" htmlFor="nc-name">
+                <input
+                  id="nc-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Acme Garages"
+                  required
+                  disabled={busy}
+                />
+              </Field>
+              <Field label="Website" htmlFor="nc-site">
+                <input
+                  id="nc-site"
+                  type="url"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://example.com"
+                  required
+                  disabled={busy}
+                />
+              </Field>
+              <Field label="Context (JSON object)" htmlFor="nc-ctx">
+                <textarea
+                  id="nc-ctx"
+                  rows={9}
+                  value={context}
+                  onChange={(e) => setContext(e.target.value)}
+                  placeholder={CONTEXT_PLACEHOLDER}
+                  spellCheck={false}
+                  disabled={busy}
+                />
+              </Field>
+              <label
+                style={{
+                  display: "inline-flex",
+                  gap: 8,
+                  alignItems: "center",
+                  fontSize: 13,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={configured}
+                  onChange={(e) => setConfigured(e.target.checked)}
+                  disabled={busy}
+                  style={{ width: "auto" }}
+                />
+                configured (roles may run)
+              </label>
+
+              {error ? <Notice kind="error">{error}</Notice> : null}
+
+              <div className={styles.actions}>
+                <button type="submit" className="primary" disabled={busy}>
+                  {busy ? <Spinner /> : null}
+                  {busy ? "Creating…" : "Create"}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={closeCreate}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
