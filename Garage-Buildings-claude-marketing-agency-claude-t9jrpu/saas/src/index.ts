@@ -7,7 +7,7 @@ import { api } from "./routes/api.js";
 import { auth } from "./routes/auth.js";
 import { billing, billingWebhook } from "./routes/billing.js";
 import { connections } from "./routes/connections.js";
-import { requireAdmin } from "./auth.js";
+import { requireAuth } from "./auth/authorize.js";
 import { reloadSchedules } from "./engine/scheduler.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,9 +51,10 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/auth", auth);
 app.use("/billing", billing);
 
-// Internal operator surface (single admin token):
-app.use("/api", requireAdmin, api);
-app.use("/api", requireAdmin, connections);
+// Product API — authenticated as the operator (admin token) or a customer
+// (user JWT). Each route scopes data to the caller's account (see routes).
+app.use("/api", requireAuth, api);
+app.use("/api", requireAuth, connections);
 
 app.use(express.static(path.join(here, "..", "public")));
 

@@ -29,6 +29,13 @@ type View =
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Hand the session token to the app via the URL fragment so the dashboard can
+// pick it up and sign the user in without re-entering credentials. The fragment
+// is not sent to the server and is cleared by the app on arrival.
+function appHandoff(token: string): string {
+  return token ? `${APP_URL}#token=${encodeURIComponent(token)}` : APP_URL;
+}
+
 export default function SignupForm() {
   const params = useSearchParams();
   const planKey = params.get("plan")?.trim() || "";
@@ -42,6 +49,7 @@ export default function SignupForm() {
   const [formError, setFormError] = useState<React.ReactNode>(null);
   const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<View>({ kind: "form" });
+  const [sessionToken, setSessionToken] = useState("");
 
   const [plan, setPlan] = useState<BillingPlan | null>(null);
 
@@ -86,6 +94,7 @@ export default function SignupForm() {
         accountName: accountName.trim() || undefined,
       });
       storeToken(token);
+      setSessionToken(token);
 
       // Only attempt checkout when a plan was chosen and it's purchasable.
       // If we couldn't load the plan catalog, fall back to attempting checkout
@@ -146,7 +155,7 @@ export default function SignupForm() {
             can start exploring the autopilot right away.
           </p>
           <div className={styles.doneActions}>
-            <a href={APP_URL} className="btn btn-primary">
+            <a href={appHandoff(sessionToken)} className="btn btn-primary">
               Open the app
             </a>
             <Link href="/pricing" className="btn btn-secondary">
@@ -172,7 +181,7 @@ export default function SignupForm() {
             <p>Jump into the app to connect your accounts and get started.</p>
           )}
           <div className={styles.doneActions}>
-            <a href={APP_URL} className="btn btn-primary">
+            <a href={appHandoff(sessionToken)} className="btn btn-primary">
               Open the app
             </a>
           </div>

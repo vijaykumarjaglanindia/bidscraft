@@ -1,13 +1,14 @@
 import { Router } from "express";
 import type { Request, Response, NextFunction } from "express";
 import multer from "multer";
-import { desc, eq, and, inArray } from "drizzle-orm";
+import { desc, eq, and } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { ROLES, getRole } from "../engine/roles.js";
 import { runRole } from "../engine/runner.js";
 import { reloadSchedules, runDueSchedules } from "../engine/scheduler.js";
 import { executeAction } from "../integrations/index.js";
 import { chatWithAccount, type ChatTurn } from "../engine/chat.js";
+import { accountScope, adminOnly } from "../auth/authorize.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -27,12 +28,25 @@ function parseId(v: string): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-async function clientExists(id: number): Promise<boolean> {
-  const [row] = await db
-    .select({ id: schema.clients.id })
+// Authorize access to a client for the current caller. The operator (admin)
+// may access any client; a customer may access only clients owned by their
+// account. On failure this responds (404 to avoid leaking existence) and
+// returns false — callers must `return` when it returns false.
+async function assertClient(req: Request, res: Response, clientId: number): Promise<boolean> {
+  const [c] = await db
+    .select({ accountId: schema.clients.accountId })
     .from(schema.clients)
-    .where(eq(schema.clients.id, id));
-  return Boolean(row);
+    .where(eq(schema.clients.id, clientId));
+  if (!c) {
+    res.status(404).json({ error: "not found" });
+    return false;
+  }
+  const scope = accountScope(req);
+  if (scope !== null && c.accountId !== scope) {
+    res.status(404).json({ error: "not found" });
+    return false;
+  }
+  return true;
 }
 
 // ---- Roles ----
@@ -41,8 +55,17 @@ api.get("/roles", (_req, res) => {
 });
 
 // ---- Clients ----
-api.get("/clients", h(async (_req, res) => {
-  res.json(await db.select().from(schema.clients).orderBy(schema.clients.id));
+api.get("/clients", h(async (req, res) => {
+  const scope = accountScope(req);
+  const rows =
+    scope === null
+      ? await db.select().from(schema.clients).orderBy(schema.clients.id)
+      : await db
+          .select()
+          .from(schema.clients)
+          .where(eq(schema.clients.accountId, scope))
+          .orderBy(schema.clients.id);
+  res.json(rows);
 }));
 
 api.post("/clients", h(async (req, res) => {
@@ -51,9 +74,12 @@ api.post("/clients", h(async (req, res) => {
     res.status(400).json({ error: "name, website, context are required" });
     return;
   }
+  // A customer's clients are bound to their account; the operator may create
+  // account-less clients (the single-tenant tier).
+  const accountId = accountScope(req);
   const [row] = await db
     .insert(schema.clients)
-    .values({ name, website, context, configured: Boolean(configured) })
+    .values({ name, website, context, configured: Boolean(configured), accountId })
     .returning();
   res.status(201).json(row);
 }));
@@ -64,6 +90,7 @@ api.patch("/clients/:id", h(async (req, res) => {
     res.status(400).json({ error: "invalid client id" });
     return;
   }
+  if (!(await assertClient(req, res, id))) return;
   const { name, website, context, configured } = req.body ?? {};
   const [row] = await db
     .update(schema.clients)
@@ -94,6 +121,7 @@ api.post("/clients/:id/run/:role", h(async (req, res) => {
     res.status(404).json({ error: `unknown role '${req.params.role}'` });
     return;
   }
+  if (!(await assertClient(req, res, id))) return;
   try {
     const result = await runRole(role, id);
     res.json(result);
@@ -113,10 +141,7 @@ api.post("/clients/:id/datasets", upload.single("file"), h(async (req, res) => {
     res.status(400).json({ error: "multipart 'file' is required" });
     return;
   }
-  if (!(await clientExists(id))) {
-    res.status(404).json({ error: "client not found" });
-    return;
-  }
+  if (!(await assertClient(req, res, id))) return;
   const kind = String(req.body?.kind ?? "other");
   const [row] = await db
     .insert(schema.datasets)
@@ -137,6 +162,7 @@ api.get("/clients/:id/reports", h(async (req, res) => {
     res.status(400).json({ error: "invalid client id" });
     return;
   }
+  if (!(await assertClient(req, res, id))) return;
   const rows = await db
     .select({
       id: schema.reports.id,
@@ -164,6 +190,7 @@ api.get("/reports/:id", h(async (req, res) => {
     res.status(404).json({ error: "not found" });
     return;
   }
+  if (!(await assertClient(req, res, row.clientId))) return;
   res.json(row);
 }));
 
@@ -174,6 +201,7 @@ api.get("/clients/:id/actions", h(async (req, res) => {
     res.status(400).json({ error: "invalid client id" });
     return;
   }
+  if (!(await assertClient(req, res, id))) return;
   const rows = await db
     .select()
     .from(schema.actions)
@@ -194,22 +222,24 @@ api.post("/actions/:id/approve", h(async (req, res) => {
     res.status(400).json({ error: "approvedBy (human name) is required" });
     return;
   }
-  // Only a pending action can be approved.
+  const [action] = await db
+    .select({ clientId: schema.actions.clientId, status: schema.actions.status })
+    .from(schema.actions)
+    .where(eq(schema.actions.id, id));
+  if (!action) {
+    res.status(404).json({ error: "not found" });
+    return;
+  }
+  if (!(await assertClient(req, res, action.clientId))) return;
+  if (action.status !== "pending") {
+    res.status(409).json({ error: `action is '${action.status}', not pending` });
+    return;
+  }
   const [row] = await db
     .update(schema.actions)
     .set({ status: "approved", approvedBy })
-    .where(and(eq(schema.actions.id, id), eq(schema.actions.status, "pending")))
+    .where(eq(schema.actions.id, id))
     .returning();
-  if (!row) {
-    const [existing] = await db
-      .select({ status: schema.actions.status })
-      .from(schema.actions)
-      .where(eq(schema.actions.id, id));
-    res
-      .status(existing ? 409 : 404)
-      .json({ error: existing ? `action is '${existing.status}', not pending` : "not found" });
-    return;
-  }
   res.json(row);
 }));
 
@@ -219,22 +249,25 @@ api.post("/actions/:id/reject", h(async (req, res) => {
     res.status(400).json({ error: "invalid action id" });
     return;
   }
+  const [action] = await db
+    .select({ clientId: schema.actions.clientId, status: schema.actions.status })
+    .from(schema.actions)
+    .where(eq(schema.actions.id, id));
+  if (!action) {
+    res.status(404).json({ error: "not found" });
+    return;
+  }
+  if (!(await assertClient(req, res, action.clientId))) return;
   // A pending or approved action can still be rejected; a terminal one cannot.
+  if (action.status !== "pending" && action.status !== "approved") {
+    res.status(409).json({ error: `action is '${action.status}' and cannot be rejected` });
+    return;
+  }
   const [row] = await db
     .update(schema.actions)
     .set({ status: "rejected" })
-    .where(and(eq(schema.actions.id, id), inArray(schema.actions.status, ["pending", "approved"])))
+    .where(eq(schema.actions.id, id))
     .returning();
-  if (!row) {
-    const [existing] = await db
-      .select({ status: schema.actions.status })
-      .from(schema.actions)
-      .where(eq(schema.actions.id, id));
-    res
-      .status(existing ? 409 : 404)
-      .json({ error: existing ? `action is '${existing.status}' and cannot be rejected` : "not found" });
-    return;
-  }
   res.json(row);
 }));
 
@@ -253,6 +286,7 @@ api.post("/actions/:id/execute", h(async (req, res) => {
     res.status(404).json({ error: "not found" });
     return;
   }
+  if (!(await assertClient(req, res, action.clientId))) return;
   if (action.status !== "approved") {
     res.status(409).json({ error: `action is '${action.status}', only approved actions can be executed` });
     return;
@@ -319,6 +353,11 @@ api.post("/clients/:id/chat", h(async (req, res) => {
     res.status(404).json({ error: "client not found" });
     return;
   }
+  const scope = accountScope(req);
+  if (scope !== null && c.accountId !== scope) {
+    res.status(404).json({ error: "client not found" });
+    return;
+  }
   const turns: ChatTurn[] = Array.isArray(history)
     ? history
         .filter((t: unknown): t is ChatTurn => {
@@ -338,6 +377,7 @@ api.get("/clients/:id/schedules", h(async (req, res) => {
     res.status(400).json({ error: "invalid client id" });
     return;
   }
+  if (!(await assertClient(req, res, id))) return;
   res.json(
     await db
       .select()
@@ -357,10 +397,7 @@ api.post("/clients/:id/schedules", h(async (req, res) => {
     res.status(400).json({ error: "unknown role" });
     return;
   }
-  if (!(await clientExists(id))) {
-    res.status(404).json({ error: "client not found" });
-    return;
-  }
+  if (!(await assertClient(req, res, id))) return;
   const [row] = await db
     .insert(schema.schedules)
     .values({
@@ -380,6 +417,15 @@ api.patch("/schedules/:id", h(async (req, res) => {
     res.status(400).json({ error: "invalid schedule id" });
     return;
   }
+  const [existing] = await db
+    .select({ clientId: schema.schedules.clientId })
+    .from(schema.schedules)
+    .where(eq(schema.schedules.id, id));
+  if (!existing) {
+    res.status(404).json({ error: "not found" });
+    return;
+  }
+  if (!(await assertClient(req, res, existing.clientId))) return;
   const { cron, enabled } = req.body ?? {};
   const [row] = await db
     .update(schema.schedules)
@@ -389,10 +435,6 @@ api.patch("/schedules/:id", h(async (req, res) => {
     })
     .where(eq(schema.schedules.id, id))
     .returning();
-  if (!row) {
-    res.status(404).json({ error: "not found" });
-    return;
-  }
   await reloadSchedules();
   res.json(row);
 }));
@@ -400,8 +442,8 @@ api.patch("/schedules/:id", h(async (req, res) => {
 // ---- Cron tick (external scheduler) ----
 // Run every due schedule once. Intended for a URL-based cron service hitting
 // this endpoint on an interval; the `npm run tick` CLI is the preferred path on
-// Replit Scheduled Deployments. Guarded by the admin token like the rest of /api.
-api.post("/cron/tick", h(async (_req, res) => {
+// Replit Scheduled Deployments. Operator-only — never reachable by a customer.
+api.post("/cron/tick", adminOnly, h(async (_req, res) => {
   const result = await runDueSchedules();
   res.json(result);
 }));

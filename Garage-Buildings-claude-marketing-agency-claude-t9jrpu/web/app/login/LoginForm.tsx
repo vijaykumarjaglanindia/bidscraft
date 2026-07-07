@@ -29,7 +29,9 @@ export default function LoginForm() {
     try {
       const { token } = await login({ email: email.trim(), password });
       storeToken(token);
-      window.location.href = APP_URL;
+      // Hand the session to the app via the URL fragment (not sent to the
+      // server); the dashboard reads it, signs in, and clears the hash.
+      window.location.href = `${APP_URL}#token=${encodeURIComponent(token)}`;
     } catch (err) {
       setFormError(
         err instanceof Error

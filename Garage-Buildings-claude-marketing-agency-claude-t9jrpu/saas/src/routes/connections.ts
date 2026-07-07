@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request, Response, NextFunction } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
+import { accountScope } from "../auth/authorize.js";
 
 // Per-client ad-platform / site connections. This tracks connection *state*
 // (which providers a client has linked and whether writes are enabled). The
@@ -24,6 +25,25 @@ function parseId(v: string): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+// Authorize access to a client for the caller (operator = any; customer = own
+// account only). Responds 404 and returns false on failure.
+async function assertClient(req: Request, res: Response, clientId: number): Promise<boolean> {
+  const [c] = await db
+    .select({ accountId: schema.clients.accountId })
+    .from(schema.clients)
+    .where(eq(schema.clients.id, clientId));
+  if (!c) {
+    res.status(404).json({ error: "not found" });
+    return false;
+  }
+  const scope = accountScope(req);
+  if (scope !== null && c.accountId !== scope) {
+    res.status(404).json({ error: "not found" });
+    return false;
+  }
+  return true;
+}
+
 connections.get(
   "/clients/:id/connections",
   h(async (req, res) => {
@@ -32,6 +52,7 @@ connections.get(
       res.status(400).json({ error: "invalid client id" });
       return;
     }
+    if (!(await assertClient(req, res, id))) return;
     // Never return token columns.
     const rows = await db
       .select({
@@ -65,14 +86,7 @@ connections.post(
       res.status(400).json({ error: `status must be one of ${STATUSES.join(", ")}` });
       return;
     }
-    const [client] = await db
-      .select({ id: schema.clients.id })
-      .from(schema.clients)
-      .where(eq(schema.clients.id, id));
-    if (!client) {
-      res.status(404).json({ error: "client not found" });
-      return;
-    }
+    if (!(await assertClient(req, res, id))) return;
     const [row] = await db
       .insert(schema.connections)
       .values({
@@ -104,6 +118,15 @@ connections.patch(
       res.status(400).json({ error: `status must be one of ${STATUSES.join(", ")}` });
       return;
     }
+    const [conn] = await db
+      .select({ clientId: schema.connections.clientId })
+      .from(schema.connections)
+      .where(eq(schema.connections.id, id));
+    if (!conn) {
+      res.status(404).json({ error: "not found" });
+      return;
+    }
+    if (!(await assertClient(req, res, conn.clientId))) return;
     const [row] = await db
       .update(schema.connections)
       .set({
@@ -137,6 +160,15 @@ connections.delete(
       res.status(400).json({ error: "invalid connection id" });
       return;
     }
+    const [conn] = await db
+      .select({ clientId: schema.connections.clientId })
+      .from(schema.connections)
+      .where(eq(schema.connections.id, id));
+    if (!conn) {
+      res.status(404).json({ error: "not found" });
+      return;
+    }
+    if (!(await assertClient(req, res, conn.clientId))) return;
     const [row] = await db
       .delete(schema.connections)
       .where(eq(schema.connections.id, id))
