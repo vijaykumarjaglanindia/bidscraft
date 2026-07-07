@@ -17,4 +17,4 @@ Multi-client AI marketing agency platform imported from GitHub. Claude runs 12+ 
 - Anthropic access: the runner (`saas/src/engine/runner.ts`) uses `ANTHROPIC_API_KEY` if set, otherwise falls back to Replit AI Integrations vars (`AI_INTEGRATIONS_ANTHROPIC_API_KEY` / `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`). Neither is configured yet — user said they will provide their own key later; Replit AI setup is blocked on account phone verification.
 
 ## User preferences
-(none recorded yet)
+- Always sync code to the GitHub repo (`vijaykumarjaglanindia/bidscraft`, branch `main`): after completing changes, push `main` to `origin` using the GitHub connection token.
