@@ -1,7 +1,7 @@
 # Claude Marketing Agency — standalone AI marketing platform
 
 A self-contained tool that replaces a paid-media marketing agency with Claude.
-It runs 12 "agency roles" (media buying analysis, SEO, competitor research,
+It runs 23 "agency roles" (media buying analysis, SEO, competitor research,
 creative, backlinks, AI visibility, and a gated write-action layer) for any
 number of clients — as on-demand skills, scheduled Routines, or through the
 multi-client SaaS platform.
@@ -12,7 +12,7 @@ multi-client SaaS platform.
 
 | Part | Path | What it is |
 |---|---|---|
-| Role skills (the AI brains) | `.claude/skills/marketing-*` | 12 client-agnostic role prompts — single source of truth, used by both Claude Code sessions and the SaaS runner |
+| Role skills (the AI brains) | `.claude/skills/marketing-*` | 23 client-agnostic role prompts — single source of truth, used by both Claude Code sessions and the SaaS runner |
 | Agency playbook | `marketing/claude-agency/` | Client onboarding template, action policy, approval queue, schedules, setup docs |
 | API backend | `saas/` | Express + TypeScript + Postgres: multi-tenant accounts/users (JWT), the Claude-API role runner, reports, action-approval queue, cron scheduling, credit metering, Stripe billing + connection tracking |
 | Money website (SEO) | `web/` | Next.js marketing site — landing, product, pricing, and blog pages built for SEO (SSG, structured data, sitemap). Reads pricing from the API |

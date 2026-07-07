@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Multi-client AI marketing agency platform — Claude runs 12 agency roles per client on schedules, with a human-approved action queue.",
+  "description": "Multi-client AI marketing agency platform — Claude runs 23 agency roles per client on schedules, with a human-approved action queue.",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",

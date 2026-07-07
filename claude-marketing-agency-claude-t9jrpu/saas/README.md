@@ -1,6 +1,6 @@
 # Claude Marketing Agency — SaaS platform (MVP)
 
-Multi-client AI marketing agency: Claude runs 12 analysis/content roles per
+Multi-client AI marketing agency: Claude runs 23 analysis/content roles per
 client — on demand or on cron schedules — stores reports, and files proposed
 platform actions into a human-approval queue. Free/internal tier (single
 admin token, no billing).
@@ -61,7 +61,7 @@ Set `CORS_ORIGINS` to the origins those apps run on.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /roles` | List the 12 runnable roles |
+| `GET /roles` | List the 23 runnable roles |
 | `GET/POST /clients`, `PATCH /clients/:id` | Client onboarding (context JSON + `configured` flag) |
 | `POST /clients/:id/run/:role` | Run a role now → `{reportId, actionsQueued, usage, creditsSpent}` |
 | `POST /clients/:id/datasets` (multipart) | Upload ad-platform CSV exports |

@@ -28,6 +28,22 @@ export const ROLES: RoleDef[] = [
   { key: "blog", skill: "marketing-blog-writer", title: "Blog Writer", web: true, needsAdData: false, defaultCron: "0 4 * * 4" },
   { key: "backlinks", skill: "marketing-backlink-prospector", title: "Backlink Prospector", web: true, needsAdData: false, defaultCron: "0 4 8 * *" },
   { key: "ai-visibility", skill: "marketing-ai-visibility", title: "AI Visibility", web: true, needsAdData: false, defaultCron: "0 4 12 * *" },
+
+  // ---- Optimization roles ----
+  // Paid media
+  { key: "budget-pacing", skill: "marketing-budget-optimizer", title: "Budget & Bid Optimizer", web: false, needsAdData: true, defaultCron: "0 4 * * *" },
+  { key: "cro-analyst", skill: "marketing-cro-analyst", title: "Landing Page / CRO Analyst", web: true, needsAdData: true, defaultCron: "30 4 * * 2" },
+  { key: "audience-optimizer", skill: "marketing-audience-optimizer", title: "Audience & Targeting Optimizer", web: false, needsAdData: true, defaultCron: "30 4 * * 3" },
+  { key: "geo-schedule", skill: "marketing-geo-schedule-optimizer", title: "Geo & Schedule Optimizer", web: false, needsAdData: true, defaultCron: "30 4 * * 4" },
+  { key: "tracking-audit", skill: "marketing-tracking-auditor", title: "Conversion Tracking Auditor", web: true, needsAdData: true, defaultCron: "0 5 5 * *" },
+  // SEO & content
+  { key: "onpage-optimizer", skill: "marketing-onpage-optimizer", title: "On-Page Optimizer", web: true, needsAdData: false, defaultCron: "0 5 6 * *" },
+  { key: "content-refresh", skill: "marketing-content-refresh", title: "Content Decay & Refresh", web: true, needsAdData: true, defaultCron: "0 5 7 * *" },
+  { key: "keyword-planner", skill: "marketing-keyword-planner", title: "Keyword & Content Planner", web: true, needsAdData: false, defaultCron: "0 5 9 * *" },
+  { key: "local-seo", skill: "marketing-local-seo", title: "Local SEO / GBP Optimizer", web: true, needsAdData: false, defaultCron: "0 5 11 * *" },
+  // E-commerce & analytics
+  { key: "shopping-feed", skill: "marketing-shopping-feed-optimizer", title: "Shopping Feed Optimizer", web: false, needsAdData: true, defaultCron: "30 4 * * 5" },
+  { key: "analytics-insights", skill: "marketing-analytics-insights", title: "GA4 Analytics Insights", web: false, needsAdData: true, defaultCron: "30 5 * * 1" },
 ];
 
 export function getRole(key: string): RoleDef | undefined {
