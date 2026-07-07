@@ -80,6 +80,18 @@ Set `CORS_ORIGINS` to the origins those apps run on.
 | `POST /billing/checkout`, `POST /billing/portal` | JWT | Stripe Checkout / billing portal (501 until Stripe configured) |
 | `POST /billing/webhook` | Stripe sig | Subscription lifecycle → plan + credit grants |
 
+## Scheduling
+
+`SCHEDULER_MODE` picks how cron schedules fire:
+
+- **`external`** (default) — nothing runs in-process. A cron outside the app
+  runs `npm run tick` (a Replit Scheduled Deployment) or hits
+  `POST /api/cron/tick`, which runs every schedule whose slot has elapsed since
+  its last run. Use this on autoscale / serverless hosts that scale to zero.
+- **`inprocess`** — arm `node-cron` inside the server (single always-on VM only).
+
+See `../DEPLOY-replit.md` for the Autoscale setup.
+
 ## Data model
 
 `accounts` (tenant + plan + Stripe linkage) · `users` (email/password, JWT) ·

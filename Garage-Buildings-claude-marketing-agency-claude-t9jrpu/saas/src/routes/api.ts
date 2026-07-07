@@ -5,7 +5,7 @@ import { desc, eq, and, inArray } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { ROLES, getRole } from "../engine/roles.js";
 import { runRole } from "../engine/runner.js";
-import { reloadSchedules } from "../engine/scheduler.js";
+import { reloadSchedules, runDueSchedules } from "../engine/scheduler.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -310,4 +310,13 @@ api.patch("/schedules/:id", h(async (req, res) => {
   }
   await reloadSchedules();
   res.json(row);
+}));
+
+// ---- Cron tick (external scheduler) ----
+// Run every due schedule once. Intended for a URL-based cron service hitting
+// this endpoint on an interval; the `npm run tick` CLI is the preferred path on
+// Replit Scheduled Deployments. Guarded by the admin token like the rest of /api.
+api.post("/cron/tick", h(async (_req, res) => {
+  const result = await runDueSchedules();
+  res.json(result);
 }));

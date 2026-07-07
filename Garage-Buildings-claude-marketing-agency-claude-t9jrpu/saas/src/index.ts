@@ -68,6 +68,8 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 const port = Number(process.env.PORT ?? 3000);
 app.listen(port, async () => {
   console.log(`Claude Marketing Agency platform on :${port}`);
+  // In external mode (default, correct for autoscale) this is a no-op and the
+  // schedules fire from `npm run tick` / POST /api/cron/tick instead.
   try {
     await reloadSchedules();
   } catch (err) {
