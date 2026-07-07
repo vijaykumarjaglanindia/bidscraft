@@ -119,12 +119,26 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   return fallback;
 }
 
-async function postJson<T>(
+/** The user-facing message when the API host can't be reached at all. */
+const UNREACHABLE = `Can't reach the server at ${apiBase()}. Check that the API is running and that NEXT_PUBLIC_API_BASE points to it (this is baked in at build time, so rebuild the site after changing it).`;
+
+// fetch() rejects with a TypeError on DNS/connection/CORS failures — before any
+// HTTP status exists. Convert those into an ApiError(0) with an actionable
+// message so users don't just see a raw "Failed to fetch".
+async function safeFetch(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ApiError(UNREACHABLE, 0);
+  }
+}
+
+async function postJson(
   path: string,
   body: unknown,
   headers?: Record<string, string>
 ): Promise<Response> {
-  return fetch(`${apiBase()}${path}`, {
+  return safeFetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
@@ -160,7 +174,7 @@ export async function login(input: {
 
 /** GET /billing/plans — the purchasable plan catalog. */
 export async function fetchPlans(): Promise<BillingPlans> {
-  const res = await fetch(`${apiBase()}/billing/plans`);
+  const res = await safeFetch(`${apiBase()}/billing/plans`);
   if (!res.ok) {
     throw new ApiError(
       await errorMessage(res, "Could not load plans."),

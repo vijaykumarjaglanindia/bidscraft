@@ -66,9 +66,25 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
 });
 
+// Surface missing critical config loudly at boot — the usual cause of "sign-in
+// doesn't work" on a fresh deploy.
+function checkConfig() {
+  const missing: string[] = [];
+  if (!process.env.DATABASE_URL) missing.push("DATABASE_URL (nothing will persist)");
+  if (!process.env.ADMIN_TOKEN) missing.push("ADMIN_TOKEN (operator /api access is disabled)");
+  if (!process.env.JWT_SECRET) missing.push("JWT_SECRET (customer sign-up/sign-in will fail)");
+  if (!process.env.ANTHROPIC_API_KEY) missing.push("ANTHROPIC_API_KEY (role runs & chat will fail)");
+  if (missing.length) {
+    console.warn("[config] ⚠ missing environment variables:");
+    for (const m of missing) console.warn(`  - ${m}`);
+  }
+  console.log(`[config] CORS_ORIGINS = ${allowedOrigins.join(", ") || "(none)"}`);
+}
+
 const port = Number(process.env.PORT ?? 3000);
 app.listen(port, async () => {
   console.log(`Claude Marketing Agency platform on :${port}`);
+  checkConfig();
   // In external mode (default, correct for autoscale) this is a no-op and the
   // schedules fire from `npm run tick` / POST /api/cron/tick instead.
   try {

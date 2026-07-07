@@ -105,3 +105,23 @@ billing endpoints return `501` and the rest of the app works normally.
 
 Keep the marketing site on the apex; put the app and API on subdomains so the
 SEO surface is the static Next.js site.
+
+## Troubleshooting sign-in ("sign in not working")
+
+The sign-in code is verified working — a failure is almost always one of these
+config issues. Run `saas/scripts/smoke-auth.sh` against the live API to pinpoint
+it (`BASE_URL=https://api.<domain> ADMIN_TOKEN=... ./scripts/smoke-auth.sh`).
+
+1. **"Failed to fetch" / "Can't reach the server"** → `NEXT_PUBLIC_API_BASE` is
+   wrong or unset on the **web** deployment. Next.js **bakes `NEXT_PUBLIC_*` in at
+   build time**, so set it to `https://api.<domain>` and **rebuild/redeploy** the
+   site. (The forms now show this hint instead of a raw error.)
+2. **500 on `/auth/login`** → `JWT_SECRET` is unset on the **API** deployment.
+   Set it (any long random string). The API logs a `[config] ⚠` warning at boot
+   listing anything missing.
+3. **CORS error in the browser console** → add the web origin to `CORS_ORIGINS`
+   on the API (e.g. `https://<apex>`).
+4. **500 "relation \"users\" does not exist"** → run `npm run db:push` against
+   the deployed database.
+5. **401 "invalid email or password"** → expected; sign up first (login only
+   works for an existing account).
