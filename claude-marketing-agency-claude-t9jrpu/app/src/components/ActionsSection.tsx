@@ -77,8 +77,9 @@ export function ActionsSection({
   return (
     <Card>
       <SectionHead
+        eyebrow="Human-in-the-loop"
         title="Action queue"
-        hint="Human-in-the-loop approvals. Approve or reject pending proposals."
+        hint="Approve or reject pending proposals before anything ships."
       />
       {notice ? (
         <div style={{ marginBottom: 12 }}>
@@ -116,7 +117,9 @@ export function ActionsSection({
                   <tr key={a.id}>
                     <td className="mono tnum">#{a.id}</td>
                     <td className="mono">{a.action}</td>
-                    <td className="mono">{a.channel}</td>
+                    <td>
+                      <span className={styles.channelBadge}>{a.channel}</span>
+                    </td>
                     <td className={styles.paramsCell}>
                       <span className="code-preview">
                         {jsonPreview(a.params)}

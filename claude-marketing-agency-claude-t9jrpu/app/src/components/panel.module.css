@@ -1,56 +1,33 @@
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.title {
-  font-size: 22px;
-  margin-bottom: 4px;
-}
-
-.site {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-
-.site a {
-  color: var(--ink-soft);
-  text-decoration: none;
-}
-.site a:hover {
-  text-decoration: underline;
-}
-
-.headMeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.badge {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  padding: 2px 8px;
+/* ---- Top loading bar (client data fetch) ---- */
+.loadBar {
+  position: relative;
+  height: 2px;
+  width: 100%;
   border-radius: var(--radius-pill);
-  border: 1px solid currentColor;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin-bottom: 16px;
 }
 
-.badgeLive {
-  color: var(--good);
-  background: color-mix(in srgb, var(--good) 12%, transparent);
-}
-.badgePaused {
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
+.loadBarFill {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  animation: loadSlide 1.1s ease-in-out infinite;
 }
 
+@keyframes loadSlide {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+/* ---- Generic rows / tables ---- */
 .row {
   display: flex;
   gap: 8px;
@@ -61,7 +38,8 @@
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--r);
+  background: var(--surface);
 }
 
 .tableWrap table {
@@ -71,7 +49,8 @@
 .emptyRow {
   color: var(--ink-faint);
   font-size: 13px;
-  padding: 14px 4px;
+  padding: 22px 12px;
+  text-align: center;
 }
 
 .inlineActions {
@@ -87,18 +66,123 @@
   min-height: 18px;
 }
 
+/* ============================================================
+   Role runner — grid of cards
+   ============================================================ */
+.roleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 12px;
+}
+
+.roleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease,
+    transform 0.14s ease, background 0.14s ease;
+}
+
+.roleCard:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.roleCard:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.roleCardRunning {
+  border-color: color-mix(in srgb, var(--accent-fill) 55%, var(--line));
+  background: var(--accent-tint);
+}
+
+.roleCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.roleCardIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.roleCardIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.roleCardTag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.roleCardTitle {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.roleCardDesc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-faint);
+  flex: 1 1 auto;
+}
+
+.roleCardFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.roleRunLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Legacy role button classes (kept for safety) */
 .roleBtns {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
-
 .roleBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-
 .roleTag {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -109,9 +193,10 @@
   padding: 0 5px;
 }
 
+/* ---- Upload ---- */
 .uploadRow {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   align-items: flex-end;
 }
@@ -129,15 +214,32 @@
   width: auto;
 }
 
+/* ---- Actions queue ---- */
 .paramsCell {
   max-width: 320px;
+}
+
+.channelBadge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  white-space: nowrap;
 }
 
 .risk {
   font-family: var(--font-mono);
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 .riskHigh {
   color: var(--bad);
@@ -149,6 +251,7 @@
   color: var(--ink-faint);
 }
 
+/* ---- Schedules ---- */
 .scheduleGrid {
   display: grid;
   gap: 8px;
@@ -156,25 +259,27 @@
 
 .scheduleAdd {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   align-items: flex-end;
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
 .cronInput {
-  width: 160px;
+  width: 170px;
   font-family: var(--font-mono);
   font-size: 13px;
 }
 
+/* ---- Edit client ---- */
 .editGrid {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
+/* ---- Connections ---- */
 .statusEdit {
   display: flex;
   align-items: center;
@@ -186,35 +291,74 @@
   width: auto;
   min-width: 140px;
   font-size: 12px;
-  padding: 4px 8px;
+  padding: 5px 9px;
 }
 
 .googleConnect {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 14px;
-  margin-bottom: 16px;
-  background: color-mix(in srgb, var(--good) 5%, transparent);
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--good) 30%, var(--line));
+  border-radius: var(--r);
+  padding: 16px;
+  margin-bottom: 18px;
+  background: color-mix(in srgb, var(--good) 6%, var(--surface));
 }
 
 .googleConnectHead {
-  margin-bottom: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.googleGlyph {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--good) 40%, var(--line));
+  color: var(--good);
+  flex: 0 0 auto;
 }
 
 .googleConnectTitle {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .googleConnectHint {
   font-size: 12px;
-  color: var(--ink-faint);
-  margin-top: 2px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  line-height: 1.45;
 }
 
 .googleConnectRow {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   align-items: flex-end;
+}
+
+.provGlyph {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.provCell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }

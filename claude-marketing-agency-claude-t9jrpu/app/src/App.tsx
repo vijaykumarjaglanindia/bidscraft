@@ -99,7 +99,14 @@ export default function App() {
   );
 
   if (booting) {
-    return <div className={styles.booting}>Connecting…</div>;
+    return (
+      <div className={styles.booting}>
+        <span className={styles.bootPulse} aria-hidden="true">
+          {BrandMark}
+        </span>
+        <span>Establishing uplink…</span>
+      </div>
+    );
   }
 
   if (!connected) {
@@ -113,58 +120,148 @@ export default function App() {
     );
   }
 
+  const accountLabel = account?.name || account?.email || "Operator";
+
   return (
     <div className={styles.shell}>
-      <header className={styles.topbar}>
+      <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <span className={styles.brandMark}>◇ Autopilot</span>
-          <span className={styles.brandName}>Marketing Flight Deck</span>
-          <span className={styles.brandSub}>{clients.length} clients</span>
+          <span className={styles.brandMark} aria-hidden="true">
+            {BrandMark}
+          </span>
+          <span className={styles.brandText}>
+            <span className={styles.brandName}>Autopilot</span>
+            <span className={styles.brandSub}>Marketing Flight Deck</span>
+          </span>
         </div>
-        <div className={styles.spacer} />
-        <div className={styles.topActions}>
-          {account ? (
-            <span className={styles.account} title={account.email}>
-              {account.name || account.email}
-            </span>
-          ) : null}
-          <ThemeToggle theme={theme} onCycle={cycle} />
-          <button type="button" className="ghost sm" onClick={disconnect}>
-            Sign out
-          </button>
-        </div>
-      </header>
 
-      <aside className={styles.aside}>
-        <Sidebar
-          clients={clients}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onCreated={handleCreated}
-        />
+        <div className={styles.clientScroll}>
+          <Sidebar
+            clients={clients}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCreated={handleCreated}
+          />
+        </div>
+
+        <div className={styles.sidebarFoot}>
+          <div className={styles.account}>
+            <span className={styles.accountAvatar} aria-hidden="true">
+              {accountLabel.slice(0, 1).toUpperCase()}
+            </span>
+            <span
+              className={styles.accountName}
+              title={account?.email || accountLabel}
+            >
+              {accountLabel}
+            </span>
+          </div>
+          <div className={styles.footActions}>
+            <ThemeToggle theme={theme} onCycle={cycle} />
+            <button type="button" className="ghost sm" onClick={disconnect}>
+              Sign out
+            </button>
+          </div>
+        </div>
       </aside>
 
-      <main className={styles.main}>
-        {selected ? (
-          <ClientPanel
-            key={selected.id}
-            client={selected}
-            roles={roles}
-            onClientUpdated={handleUpdated}
-          />
-        ) : (
-          <div className={styles.emptyState}>
-            <h2>Pick a client</h2>
-            <p>
-              Select a client from the sidebar, or create a new one to get
-              started.
-            </p>
-          </div>
-        )}
-      </main>
+      <div className={styles.content}>
+        <header className={styles.topbar}>
+          {selected ? (
+            <>
+              <div className={styles.topIdentity}>
+                <span
+                  className={`${styles.statusDot} ${
+                    selected.configured ? styles.dotLive : styles.dotPaused
+                  }`}
+                  aria-hidden="true"
+                />
+                <div className={styles.topText}>
+                  <h1 className={styles.topName}>{selected.name}</h1>
+                  <a
+                    className={styles.topSite}
+                    href={selected.website}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {selected.website}
+                  </a>
+                </div>
+              </div>
+              <div className={styles.topMeta}>
+                <span
+                  className={`pill ${
+                    selected.configured ? "executed" : "pending"
+                  }`}
+                >
+                  {selected.configured ? "Configured" : "Paused"}
+                </span>
+                <span className={styles.topId}>#{selected.id}</span>
+              </div>
+            </>
+          ) : (
+            <div className={styles.topIdentity}>
+              <span className={styles.eyebrow}>
+                {clients.length} client{clients.length === 1 ? "" : "s"} online
+              </span>
+            </div>
+          )}
+        </header>
+
+        <main className={styles.main}>
+          {selected ? (
+            <ClientPanel
+              key={selected.id}
+              client={selected}
+              roles={roles}
+              onClientUpdated={handleUpdated}
+            />
+          ) : clients.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyGlyph} aria-hidden="true">
+                {BrandMark}
+              </span>
+              <h2>Welcome to the flight deck</h2>
+              <p>
+                No clients on the roster yet. Create your first client from the
+                sidebar to start running roles, queueing actions, and pulling
+                live reports.
+              </p>
+            </div>
+          ) : (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyGlyph} aria-hidden="true">
+                {BrandMark}
+              </span>
+              <h2>Select a client</h2>
+              <p>
+                Pick a client from the sidebar to take the controls, or create a
+                new one to get started.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
+
+// Inline "signal / pulse" mark — the product glyph. No external assets.
+const BrandMark = (
+  <svg
+    viewBox="0 0 24 24"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    role="img"
+  >
+    <path d="M2 12h4l2.5-7 5 15L18 5l2 7h2" />
+  </svg>
+);
 
 // Read a `token=<jwt>` param out of window.location.hash (session handoff from
 // the marketing site) and strip the hash from the URL so it isn't reused or

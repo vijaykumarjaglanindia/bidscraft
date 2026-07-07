@@ -4,45 +4,61 @@
   place-items: center;
   padding: 24px;
   background: radial-gradient(
-      120% 80% at 50% -10%,
-      color-mix(in srgb, var(--accent-fill) 14%, transparent),
-      transparent 60%
+      120% 78% at 50% -12%,
+      color-mix(in srgb, var(--accent-fill) 13%, transparent),
+      transparent 58%
     ),
-    var(--ground);
+    var(--bg);
 }
 
 .card {
   width: 100%;
-  max-width: 420px;
+  max-width: 428px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-2);
-  padding: 28px;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 30px;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .mark {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
   color: var(--accent-ink);
   background: var(--accent-fill);
-  padding: 4px 9px;
-  border-radius: var(--radius-sm);
-  display: inline-block;
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-sm);
+  flex: 0 0 auto;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 600;
 }
 
 .title {
-  font-size: 22px;
-  margin: 16px 0 4px;
+  font-size: 23px;
+  margin: 18px 0 6px;
+  letter-spacing: -0.02em;
 }
 
 .sub {
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   font-size: 13px;
   margin-bottom: 22px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .tabs {

@@ -1,13 +1,73 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { api, ApiError } from "../api";
 import type { Role } from "../types";
 import { Card, Notice, SectionHead, Spinner } from "./ui";
 import styles from "./panel.module.css";
 
+// One-line description for a role card. Prefers a known-role blurb, then falls
+// back to a capability-based sentence derived from the role flags.
+function roleDescription(r: Role): string {
+  const k = r.key.toLowerCase();
+  const KNOWN: [RegExp, string][] = [
+    [/media.?buy/, "Audits paid accounts for waste, pacing, and quick wins."],
+    [/search.?term/, "Mines search terms for negatives and exact-match promotions."],
+    [/pmax|performance.?max/, "Reviews Performance Max asset groups and budgets."],
+    [/seo/, "Technical + on-page SEO audit prioritised by impact."],
+    [/blog|content.?writ/, "Drafts an SEO-structured, on-brand blog post."],
+    [/competitor/, "Live intel on rivals' offers, ads, and positioning."],
+    [/creative.?analysis/, "Finds winning creative, fatigue, and what to refresh."],
+    [/ad.?creative|copy/, "Writes ready-to-ship, claim-grounded ad copy."],
+    [/early.?warning|anomaly/, "Fast daily scan for issues that need a human today."],
+    [/backlink|link/, "Prospects reachable, relevant link opportunities."],
+    [/ai.?visib/, "Checks brand visibility across AI answer engines."],
+    [/account.?manager|summary|digest/, "Plain-English weekly executive summary."],
+  ];
+  for (const [re, desc] of KNOWN) if (re.test(k)) return desc;
+  if (r.needsAdData) return "Data-driven — analyses your uploaded CSV datasets.";
+  if (r.web) return "Uses live web research to produce its report.";
+  return "Synthesis role — works from this client's context.";
+}
+
 function roleTooltip(r: Role): string {
   if (r.needsAdData) return "Data-driven — uses uploaded CSV datasets";
   if (r.web) return "Uses live web research";
   return "Synthesis role — no external data needed";
+}
+
+// Inline SVG icon chosen by role capability. No external assets.
+function RoleIcon({ role }: { role: Role }): ReactNode {
+  const common = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.7,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  if (role.needsAdData) {
+    // bar chart — data role
+    return (
+      <svg {...common}>
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      </svg>
+    );
+  }
+  if (role.web) {
+    // globe — web research role
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18" />
+      </svg>
+    );
+  }
+  // spark — synthesis role
+  return (
+    <svg {...common}>
+      <path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3" />
+    </svg>
+  );
 }
 
 export function RunRoles({
@@ -57,6 +117,7 @@ export function RunRoles({
   return (
     <Card>
       <SectionHead
+        eyebrow="Operations"
         title="Run a role"
         hint={
           disabled
@@ -64,27 +125,47 @@ export function RunRoles({
             : "Runs the role now against this client's context and data."
         }
       />
-      <div className={styles.roleBtns}>
-        {roles.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            className={styles.roleBtn}
-            title={roleTooltip(r)}
-            onClick={() => run(r)}
-            disabled={busy}
-            aria-busy={running === r.key}
-          >
-            {running === r.key ? <Spinner /> : null}
-            {r.title}
-            <span className={styles.roleTag}>
-              {r.needsAdData ? "data" : r.web ? "web" : "synth"}
-            </span>
-          </button>
-        ))}
+      <div className={styles.roleGrid}>
+        {roles.map((r) => {
+          const isRunning = running === r.key;
+          return (
+            <button
+              key={r.key}
+              type="button"
+              className={`${styles.roleCard} ${
+                isRunning ? styles.roleCardRunning : ""
+              }`}
+              title={roleTooltip(r)}
+              onClick={() => run(r)}
+              disabled={busy}
+              aria-busy={isRunning}
+            >
+              <div className={styles.roleCardTop}>
+                <span className={styles.roleCardIcon}>
+                  <RoleIcon role={r} />
+                </span>
+                <span className={styles.roleCardTag}>
+                  {r.needsAdData ? "data" : r.web ? "web" : "synth"}
+                </span>
+              </div>
+              <div className={styles.roleCardTitle}>{r.title}</div>
+              <div className={styles.roleCardDesc}>{roleDescription(r)}</div>
+              <div className={styles.roleCardFoot}>
+                {isRunning ? (
+                  <>
+                    <Spinner />
+                    <span className={styles.roleRunLabel}>Running…</span>
+                  </>
+                ) : (
+                  <span className={styles.roleRunLabel}>Run role →</span>
+                )}
+              </div>
+            </button>
+          );
+        })}
       </div>
       {status ? (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 14 }}>
           <Notice kind={status.kind}>{status.text}</Notice>
         </div>
       ) : null}

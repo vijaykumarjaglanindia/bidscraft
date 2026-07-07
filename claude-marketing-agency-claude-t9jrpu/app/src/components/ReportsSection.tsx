@@ -18,6 +18,7 @@ export function ReportsSection({
   return (
     <Card>
       <SectionHead
+        eyebrow="Intelligence"
         title="Reports"
         hint="Most recent first · click View to open."
       />

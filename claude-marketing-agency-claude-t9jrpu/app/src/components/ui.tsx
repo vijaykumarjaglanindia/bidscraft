@@ -43,18 +43,26 @@ export function SectionHead({
   title,
   hint,
   right,
+  eyebrow,
 }: {
   title: string;
   hint?: string;
   right?: ReactNode;
+  eyebrow?: string;
 }) {
   return (
     <div className={styles.sectionHead}>
-      <div>
-        <div className={styles.sectionTitle}>{title}</div>
-        {hint ? <div className={styles.sectionHint}>{hint}</div> : null}
+      <div className={styles.sectionHeadMain}>
+        <span className={styles.sectionRail} aria-hidden="true" />
+        <div>
+          {eyebrow ? (
+            <div className={styles.sectionEyebrow}>{eyebrow}</div>
+          ) : null}
+          <div className={styles.sectionTitle}>{title}</div>
+          {hint ? <div className={styles.sectionHint}>{hint}</div> : null}
+        </div>
       </div>
-      {right}
+      {right ? <div className={styles.sectionRight}>{right}</div> : null}
     </div>
   );
 }

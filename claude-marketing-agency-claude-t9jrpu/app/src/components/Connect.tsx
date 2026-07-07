@@ -83,7 +83,23 @@ export function Connect({
         <ThemeToggle theme={theme} onCycle={onCycleTheme} />
       </div>
       <div className={styles.card}>
-        <span className={styles.mark}>◇ Autopilot</span>
+        <div className={styles.brandRow}>
+          <span className={styles.mark} aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2 12h4l2.5-7 5 15L18 5l2 7h2" />
+            </svg>
+          </span>
+          <span className={styles.eyebrow}>Marketing Flight Deck</span>
+        </div>
         <h1 className={styles.title}>Marketing Autopilot</h1>
         <p className={styles.sub}>
           {mode === "signin"

@@ -5,6 +5,14 @@ import type { Client } from "../types";
 import { Field, Notice, Spinner } from "./ui";
 import styles from "./Sidebar.module.css";
 
+// Strip protocol / www / trailing slash for a compact host label.
+function siteLabel(website: string): string {
+  return website
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/$/, "");
+}
+
 const CONTEXT_PLACEHOLDER = `{
   "business": "…",
   "products": [],
@@ -78,39 +86,56 @@ export function Sidebar({
   return (
     <>
       <div className={styles.head}>
-        <span className={styles.headTitle}>Clients</span>
+        <span className={styles.headTitle}>Roster</span>
         <button
           type="button"
           className="ghost sm"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
-          {open ? "Close" : "+ New"}
+          {open ? "Close" : "+ New client"}
         </button>
       </div>
 
       <div className={styles.list}>
         {clients.length === 0 ? (
-          <div className={styles.empty}>No clients yet.</div>
+          <div className={styles.empty}>
+            No clients yet. Add your first from “+ New client”.
+          </div>
         ) : (
-          clients.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`${styles.client} ${
-                c.id === selectedId ? styles.clientActive : ""
-              }`}
-              onClick={() => onSelect(c.id)}
-              aria-current={c.id === selectedId ? "true" : undefined}
-            >
-              <span className={styles.clientName}>{c.name}</span>
-              {!c.configured ? (
-                <span className={styles.paused} title="paused — roles will not run">
-                  ⏸ paused
+          clients.map((c) => {
+            const active = c.id === selectedId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className={`${styles.client} ${active ? styles.clientActive : ""} ${
+                  c.configured ? "" : styles.clientPaused
+                }`}
+                onClick={() => onSelect(c.id)}
+                aria-current={active ? "true" : undefined}
+              >
+                <span className={styles.rail} aria-hidden="true" />
+                <span className={styles.avatar} aria-hidden="true">
+                  {c.name.trim().slice(0, 1).toUpperCase() || "?"}
                 </span>
-              ) : null}
-            </button>
-          ))
+                <span className={styles.clientText}>
+                  <span className={styles.clientName}>{c.name}</span>
+                  <span className={styles.clientSite}>
+                    {siteLabel(c.website)}
+                  </span>
+                </span>
+                {!c.configured ? (
+                  <span
+                    className={styles.paused}
+                    title="paused — roles will not run on schedule"
+                  >
+                    ⏸
+                  </span>
+                ) : null}
+              </button>
+            );
+          })
         )}
       </div>
 

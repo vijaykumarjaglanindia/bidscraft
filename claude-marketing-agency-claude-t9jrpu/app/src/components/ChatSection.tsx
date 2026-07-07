@@ -62,6 +62,7 @@ export function ChatSection({
   return (
     <Card>
       <SectionHead
+        eyebrow="Assistant"
         title="Chat with your account"
         hint={`Ask about ${clientName}'s performance, reports, and next steps.`}
       />
@@ -80,6 +81,14 @@ export function ChatSection({
                 m.role === "user" ? styles.user : styles.assistant
               }`}
             >
+              <span
+                className={`${styles.avatar} ${
+                  m.role === "user" ? styles.avatarUser : styles.avatarBot
+                }`}
+                aria-hidden="true"
+              >
+                {m.role === "user" ? "You" : "AI"}
+              </span>
               <div className={styles.bubble}>
                 {m.role === "assistant" ? (
                   <div className={styles.md}>{renderMarkdown(m.content)}</div>
@@ -92,6 +101,12 @@ export function ChatSection({
         )}
         {sending ? (
           <div className={`${styles.turn} ${styles.assistant}`}>
+            <span
+              className={`${styles.avatar} ${styles.avatarBot}`}
+              aria-hidden="true"
+            >
+              AI
+            </span>
             <div className={`${styles.bubble} ${styles.thinking}`}>
               <span className={styles.dot} />
               <span className={styles.dot} />

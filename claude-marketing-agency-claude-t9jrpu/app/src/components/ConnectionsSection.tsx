@@ -29,6 +29,19 @@ function providerLabel(provider: string): string {
   return PROVIDERS.find((p) => p.value === provider)?.label ?? provider;
 }
 
+// Compact 2-char monogram for the provider glyph.
+const PROVIDER_GLYPH: Record<string, string> = {
+  google_ads: "GA",
+  meta: "Me",
+  tiktok: "TT",
+  linkedin: "in",
+  ga4: "G4",
+};
+
+function providerGlyph(provider: string): string {
+  return PROVIDER_GLYPH[provider] ?? provider.slice(0, 2).toUpperCase();
+}
+
 // Map a connection status to the shared status-pill modifier class.
 function statusPillClass(status: string): string {
   switch (status) {
@@ -39,7 +52,7 @@ function statusPillClass(status: string): string {
     case "error":
       return "failed"; // red
     default:
-      return "pending"; // disconnected → muted-ish
+      return "disconnected"; // disconnected → muted
   }
 }
 
@@ -225,6 +238,7 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
   return (
     <Card>
       <SectionHead
+        eyebrow="Integrations"
         title="Connections"
         hint="Ad-platform & site integrations. Set each account's access level or remove it."
       />
@@ -236,11 +250,29 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
 
       <div className={styles.googleConnect}>
         <div className={styles.googleConnectHead}>
-          <div className={styles.googleConnectTitle}>
-            Connect Google Ads (live read)
-          </div>
-          <div className={styles.googleConnectHint}>
-            Link a Google Ads account to pull live search-terms data on each run.
+          <span className={styles.googleGlyph} aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 3v6l4 2" />
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+          </span>
+          <div>
+            <div className={styles.googleConnectTitle}>
+              Connect Google Ads (live read)
+            </div>
+            <div className={styles.googleConnectHint}>
+              Link a Google Ads account to pull live search-terms data on each
+              run.
+            </div>
           </div>
         </div>
         <div className={styles.googleConnectRow}>
@@ -302,7 +334,14 @@ export function ConnectionsSection({ clientId }: { clientId: number }) {
                 const busy = busyId === c.id;
                 return (
                   <tr key={c.id}>
-                    <td className="mono">{providerLabel(c.provider)}</td>
+                    <td>
+                      <span className={styles.provCell}>
+                        <span className={styles.provGlyph} aria-hidden="true">
+                          {providerGlyph(c.provider)}
+                        </span>
+                        <span className="mono">{providerLabel(c.provider)}</span>
+                      </span>
+                    </td>
                     <td className="mono">
                       {c.externalAccountId ? (
                         c.externalAccountId

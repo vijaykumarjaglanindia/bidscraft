@@ -51,6 +51,7 @@ export function UploadDataset({ clientId }: { clientId: number }) {
   return (
     <Card>
       <SectionHead
+        eyebrow="Data"
         title="Upload dataset"
         hint="CSV fallback data for the data-driven roles (Google Ads / Meta exports)."
       />

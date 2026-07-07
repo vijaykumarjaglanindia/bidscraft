@@ -90,6 +90,7 @@ export function EditClient({
   return (
     <Card>
       <SectionHead
+        eyebrow="Configuration"
         title="Client settings"
         hint="Pause/resume automation and edit the client's context."
         right={

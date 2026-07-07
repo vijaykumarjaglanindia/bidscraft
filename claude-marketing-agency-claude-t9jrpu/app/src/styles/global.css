@@ -1,38 +1,71 @@
 /* ============================================================
    Marketing Autopilot — Flight Deck design system
-   Plain CSS custom properties. Light + dark themes.
-   `data-theme` on <html> overrides the OS preference.
+   Enterprise token layer. Light + dark themes.
+   `data-theme` on <html> overrides the OS preference in both
+   directions; the useTheme() hook manages the attribute.
+   No external fonts — system sans + system mono only.
    ============================================================ */
 
 :root {
-  /* Light theme (default) */
-  --ground: #eef1f5;
+  /* ---- Light theme (default) ---- */
+  --bg: #f6f8fb;
+  --ground: #f6f8fb; /* legacy alias */
   --surface: #ffffff;
-  --surface-2: #f7f9fb;
-  --ink: #10161f;
-  --ink-soft: #46505e;
-  --ink-faint: #7a8494;
-  --line: #dbe2ea;
+  --surface-2: #f1f4f8;
+  --surface-3: #e9eef4;
+  --ink: #0e141f;
+  --ink-soft: #4a5567;
+  --ink-faint: #8592a3;
+  --line: #e3e8ef;
+  --line-strong: #cdd5e0;
   --accent: #b5701a;
   --accent-fill: #f2a93b;
   --accent-ink: #2a1904;
-  --good: #1e9e63;
+  --accent-tint: rgba(242, 169, 59, 0.14);
+  --good: #1b935c;
   --warn: #b45309;
   --info: #2563eb;
-  --bad: #b91c1c;
+  --bad: #c0362f;
 
-  --radius: 8px;
-  --radius-sm: 6px;
+  /* ---- Radius ---- */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --r-sm: 8px;
+  --r: 10px;
+  --r-lg: 14px;
   --radius-pill: 999px;
 
-  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
-    Arial, sans-serif;
+  /* ---- Spacing scale ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* ---- Type scale ---- */
+  --fs-eyebrow: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
     monospace;
 
-  --shadow-1: 0 1px 2px rgba(16, 22, 31, 0.06),
-    0 1px 3px rgba(16, 22, 31, 0.08);
-  --shadow-2: 0 8px 24px rgba(16, 22, 31, 0.12);
+  /* ---- Elevation ---- */
+  --shadow-sm: 0 1px 2px rgba(16, 22, 31, 0.06),
+    0 1px 1px rgba(16, 22, 31, 0.04);
+  --shadow-md: 0 4px 14px rgba(16, 22, 31, 0.08),
+    0 1px 3px rgba(16, 22, 31, 0.06);
+  --shadow-lg: 0 18px 44px rgba(16, 22, 31, 0.16);
+  --shadow-1: var(--shadow-sm); /* legacy alias */
+  --shadow-2: var(--shadow-lg); /* legacy alias */
 
   color-scheme: light;
 }
@@ -40,67 +73,83 @@
 /* Dark via OS preference … */
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0c121c;
-    --surface: #131c2a;
-    --surface-2: #0f1725;
-    --ink: #e6ecf4;
-    --ink-soft: #a6b2c2;
-    --ink-faint: #6d7a8c;
-    --line: #25313f;
+    --bg: #080c13;
+    --ground: #080c13;
+    --surface: #0f1725;
+    --surface-2: #0b1220;
+    --surface-3: #131f31;
+    --ink: #eaf0f7;
+    --ink-soft: #a7b3c3;
+    --ink-faint: #6b7889;
+    --line: #1e2a3b;
+    --line-strong: #2c3b4f;
     --accent: #f2a93b;
     --accent-fill: #f2a93b;
-    --accent-ink: #241505;
-    --good: #45c98a;
+    --accent-ink: #231504;
+    --accent-tint: rgba(242, 169, 59, 0.15);
+    --good: #41c888;
     --warn: #d8973c;
     --info: #5b9bf2;
     --bad: #e5686a;
 
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.55);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.62);
 
     color-scheme: dark;
   }
 }
 
-/* … but explicit toggle always wins, both directions. */
+/* … but the explicit toggle always wins, both directions. */
 :root[data-theme="light"] {
-  --ground: #eef1f5;
+  --bg: #f6f8fb;
+  --ground: #f6f8fb;
   --surface: #ffffff;
-  --surface-2: #f7f9fb;
-  --ink: #10161f;
-  --ink-soft: #46505e;
-  --ink-faint: #7a8494;
-  --line: #dbe2ea;
+  --surface-2: #f1f4f8;
+  --surface-3: #e9eef4;
+  --ink: #0e141f;
+  --ink-soft: #4a5567;
+  --ink-faint: #8592a3;
+  --line: #e3e8ef;
+  --line-strong: #cdd5e0;
   --accent: #b5701a;
   --accent-fill: #f2a93b;
   --accent-ink: #2a1904;
-  --good: #1e9e63;
+  --accent-tint: rgba(242, 169, 59, 0.14);
+  --good: #1b935c;
   --warn: #b45309;
   --info: #2563eb;
-  --bad: #b91c1c;
-  --shadow-1: 0 1px 2px rgba(16, 22, 31, 0.06),
-    0 1px 3px rgba(16, 22, 31, 0.08);
-  --shadow-2: 0 8px 24px rgba(16, 22, 31, 0.12);
+  --bad: #c0362f;
+  --shadow-sm: 0 1px 2px rgba(16, 22, 31, 0.06),
+    0 1px 1px rgba(16, 22, 31, 0.04);
+  --shadow-md: 0 4px 14px rgba(16, 22, 31, 0.08),
+    0 1px 3px rgba(16, 22, 31, 0.06);
+  --shadow-lg: 0 18px 44px rgba(16, 22, 31, 0.16);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --ground: #0c121c;
-  --surface: #131c2a;
-  --surface-2: #0f1725;
-  --ink: #e6ecf4;
-  --ink-soft: #a6b2c2;
-  --ink-faint: #6d7a8c;
-  --line: #25313f;
+  --bg: #080c13;
+  --ground: #080c13;
+  --surface: #0f1725;
+  --surface-2: #0b1220;
+  --surface-3: #131f31;
+  --ink: #eaf0f7;
+  --ink-soft: #a7b3c3;
+  --ink-faint: #6b7889;
+  --line: #1e2a3b;
+  --line-strong: #2c3b4f;
   --accent: #f2a93b;
   --accent-fill: #f2a93b;
-  --accent-ink: #241505;
-  --good: #45c98a;
+  --accent-ink: #231504;
+  --accent-tint: rgba(242, 169, 59, 0.15);
+  --good: #41c888;
   --warn: #d8973c;
   --info: #5b9bf2;
   --bad: #e5686a;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.55);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.62);
   color-scheme: dark;
 }
 
@@ -115,10 +164,10 @@ body {
 }
 
 body {
-  background: var(--ground);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -132,32 +181,54 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: -0.012em;
   margin: 0;
 }
 
 a {
   color: var(--info);
+  text-underline-offset: 2px;
 }
 
-/* Numbers align in tables */
-.tnum {
+/* Numbers align in tables and data cells */
+.tnum,
+.mono {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Buttons ---- */
+/* ---- Eyebrow: uppercase mono micro-label ---- */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--fs-eyebrow);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+
+/* ============================================================
+   Buttons
+   default = secondary (surface + border). primary = amber.
+   ghost = transparent. danger = red-tinted.
+   ============================================================ */
 button {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: var(--fs-sm);
+  font-weight: 550;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
-  padding: 7px 12px;
-  transition: background 0.12s ease, border-color 0.12s ease,
-    color 0.12s ease, opacity 0.12s ease;
+  padding: 8px 13px;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease,
+    box-shadow 0.14s ease, transform 0.05s ease, opacity 0.14s ease;
 }
 
 button:hover:not(:disabled) {
@@ -165,29 +236,49 @@ button:hover:not(:disabled) {
   background: var(--surface-2);
 }
 
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
 button.primary {
   background: var(--accent-fill);
-  border-color: var(--accent-fill);
+  border-color: transparent;
   color: var(--accent-ink);
-  font-weight: 700;
+  font-weight: 650;
+  box-shadow: var(--shadow-sm);
 }
 
 button.primary:hover:not(:disabled) {
-  filter: brightness(0.96);
+  filter: brightness(1.04);
   background: var(--accent-fill);
+  border-color: transparent;
+}
+
+button.secondary {
+  background: var(--surface);
 }
 
 button.ghost {
   background: transparent;
+  border-color: transparent;
+  color: var(--ink-soft);
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 button.danger {
   color: var(--bad);
-  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+  background: transparent;
 }
 
 button.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--bad) 12%, transparent);
+  border-color: var(--bad);
 }
 
 button:disabled {
@@ -196,8 +287,14 @@ button:disabled {
 }
 
 button.sm {
-  padding: 4px 9px;
-  font-size: 12px;
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  border-radius: var(--r-sm);
+}
+
+button.lg {
+  padding: 10px 18px;
+  font-size: var(--fs-md);
 }
 
 /* ---- Inputs ---- */
@@ -205,19 +302,41 @@ input,
 select,
 textarea {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: 9px 11px;
   width: 100%;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+input:hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus) {
+  border-color: var(--ink-faint);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent-fill);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 textarea {
   font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
   resize: vertical;
 }
 
@@ -226,9 +345,12 @@ textarea::placeholder {
   color: var(--ink-faint);
 }
 
-/* Visible, accessible focus everywhere */
+/* Visible, accessible focus everywhere (accent ring) */
 :focus-visible {
-  outline: 2px solid var(--info);
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+button:focus-visible {
   outline-offset: 2px;
 }
 
@@ -236,26 +358,38 @@ textarea::placeholder {
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 thead th {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-eyebrow);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
   text-align: left;
   font-weight: 600;
-  padding: 8px 10px;
+  padding: 9px 12px;
+  background: var(--surface-2);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 tbody td {
-  padding: 9px 10px;
+  padding: 11px 12px;
   border-bottom: 1px solid var(--line);
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr {
+  transition: background 0.1s ease;
 }
 
 tbody tr:hover {
@@ -264,42 +398,61 @@ tbody tr:hover {
 
 /* ---- Status pills ---- */
 .pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.03em;
+  font-size: var(--fs-eyebrow);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 2px 8px;
+  padding: 3px 9px 3px 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid currentColor;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   font-weight: 600;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
 }
 
 .pill.pending {
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
 }
-.pill.approved {
+.pill.approved,
+.pill.read_only {
   color: var(--info);
   background: color-mix(in srgb, var(--info) 12%, transparent);
 }
-.pill.executed {
+.pill.executed,
+.pill.write_enabled {
   color: var(--good);
   background: color-mix(in srgb, var(--good) 12%, transparent);
 }
 .pill.rejected,
-.pill.failed {
+.pill.failed,
+.pill.error {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 12%, transparent);
 }
+.pill.queued,
+.pill.muted,
+.pill.disconnected {
+  color: var(--ink-faint);
+  background: color-mix(in srgb, var(--ink-faint) 12%, transparent);
+}
 
-/* Monospace helpers reused across components */
+/* Monospace + text utilities reused across components */
 .mono {
   font-family: var(--font-mono);
 }
-
-/* Utility */
 .muted {
   color: var(--ink-soft);
 }
@@ -309,14 +462,25 @@ tbody tr:hover {
 
 .code-preview {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
   word-break: break-word;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 2px 7px;
+  display: inline-block;
+  max-width: 100%;
 }
 
-/* Small screens: stack the two-column shell */
-@media (max-width: 820px) {
-  body {
-    font-size: 14px;
+/* Reduced-motion: honor the user's preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

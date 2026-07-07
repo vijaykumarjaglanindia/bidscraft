@@ -105,6 +105,7 @@ export function SchedulesSection({
   return (
     <Card>
       <SectionHead
+        eyebrow="Automation"
         title="Schedules"
         hint="Automated runs (cron, UTC). Toggle on/off or edit the expression."
       />

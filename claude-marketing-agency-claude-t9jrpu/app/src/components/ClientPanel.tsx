@@ -76,28 +76,11 @@ export function ClientPanel({
 
   return (
     <div>
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>{client.name}</h1>
-          <div className={styles.site}>
-            <a href={client.website} target="_blank" rel="noreferrer">
-              {client.website}
-            </a>
-          </div>
-          <div className={styles.headMeta}>
-            <span
-              className={`${styles.badge} ${
-                client.configured ? styles.badgeLive : styles.badgePaused
-              }`}
-            >
-              {client.configured ? "● configured" : "⏸ paused"}
-            </span>
-            <span className="mono faint" style={{ fontSize: 11 }}>
-              client #{client.id}
-            </span>
-          </div>
+      {loading ? (
+        <div className={styles.loadBar} role="status" aria-label="Loading client data">
+          <span className={styles.loadBarFill} />
         </div>
-      </div>
+      ) : null}
 
       {loadError ? (
         <div style={{ marginBottom: 16 }}>
@@ -115,8 +98,6 @@ export function ClientPanel({
         </div>
       ) : null}
 
-      <ChatSection clientId={clientId} clientName={client.name} />
-
       <RunRoles
         clientId={clientId}
         roles={roles}
@@ -124,11 +105,7 @@ export function ClientPanel({
         onRan={handleRan}
       />
 
-      <UploadDataset clientId={clientId} />
-
       <ActionsSection actions={actions} onChanged={reloadActions} />
-
-      <ConnectionsSection clientId={clientId} />
 
       <ReportsSection
         reports={reports}
@@ -137,6 +114,10 @@ export function ClientPanel({
         onClose={() => setOpenReportId(null)}
       />
 
+      <ChatSection clientId={clientId} clientName={client.name} />
+
+      <ConnectionsSection clientId={clientId} />
+
       <SchedulesSection
         clientId={clientId}
         roles={roles}
@@ -144,13 +125,9 @@ export function ClientPanel({
         onChanged={reloadSchedules}
       />
 
-      <EditClient client={client} onUpdated={onClientUpdated} />
+      <UploadDataset clientId={clientId} />
 
-      {loading ? (
-        <div className="faint mono" style={{ fontSize: 12, marginTop: 8 }}>
-          Loading client data…
-        </div>
-      ) : null}
+      <EditClient client={client} onUpdated={onClientUpdated} />
     </div>
   );
 }
