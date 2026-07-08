@@ -327,3 +327,86 @@ export const auth = {
   // admin tokens will 401 here — callers should swallow that).
   me: () => authRequest<MeResponse>("/auth/me", { token: authToken }),
 };
+
+// ---------------------------------------------------------------------------
+// Billing & credits (customer surface). Like auth, these live at AUTH_BASE —
+// the API *root*, NOT under /api. All except `plans` require a customer JWT as
+// the bearer token; an admin token yields 401 (the Billing UI shows a notice).
+// Errors reuse the shared handling: the server's `{ error }` message is thrown
+// as an ApiError whose `.status` lets the UI branch on 401 (operator/admin
+// token) and 501 (Stripe not configured).
+// ---------------------------------------------------------------------------
+
+export interface BillingAccount {
+  id: number | string;
+  name: string;
+  planKey: string;
+  subscriptionStatus: string;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+}
+
+export interface BillingAccountResponse {
+  account: BillingAccount;
+  creditBalance: number;
+}
+
+export interface LedgerEntry {
+  id: number | string;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface LedgerResponse {
+  entries: LedgerEntry[];
+}
+
+export interface BillingPlan {
+  key: string;
+  name: string;
+  product: string;
+  priceLabel: string;
+  amountUsd: number;
+  interval: string;
+  credits: number;
+  trialDays: number;
+  features: string[];
+  purchasable: boolean;
+}
+
+export interface PlansResponse {
+  plans: BillingPlan[];
+  billingEnabled: boolean;
+}
+
+export interface RedirectResponse {
+  url: string;
+}
+
+export const billing = {
+  // Current account, plan, subscription status, and credit balance.
+  account: () =>
+    authRequest<BillingAccountResponse>("/billing/account", {
+      token: authToken,
+    }),
+  // Credit ledger, most recent first.
+  ledger: () =>
+    authRequest<LedgerResponse>("/billing/ledger", { token: authToken }),
+  // Available plans + whether Stripe billing is switched on. Public (no auth).
+  plans: () => authRequest<PlansResponse>("/billing/plans"),
+  // Start a Stripe Checkout session for a plan → redirect to `url`. Throws a
+  // 501 ApiError when Stripe isn't configured (UI shows the free-plan note).
+  checkout: (planKey: string) =>
+    authRequest<RedirectResponse>("/billing/checkout", {
+      method: "POST",
+      body: { planKey },
+      token: authToken,
+    }),
+  // Open the Stripe billing portal → redirect to `url`. May 400/501.
+  portal: () =>
+    authRequest<RedirectResponse>("/billing/portal", {
+      method: "POST",
+      token: authToken,
+    }),
+};

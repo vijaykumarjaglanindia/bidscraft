@@ -17,6 +17,7 @@ import { ReportsSection } from "./ReportsSection";
 import { ActionsSection } from "./ActionsSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { ConnectionsSection } from "./ConnectionsSection";
+import { BillingSection } from "./BillingSection";
 import { ChatSection } from "./ChatSection";
 import { EditClient } from "./EditClient";
 import styles from "../App.module.css";
@@ -192,6 +193,8 @@ export function Workspace({
         return <UploadDataset clientId={client.id} />;
       case "settings":
         return <EditClient client={client} onUpdated={onUpdated} />;
+      case "billing":
+        return <BillingSection />;
       default:
         return null;
     }

@@ -13,7 +13,8 @@ export type FeatureKey =
   | "connections"
   | "schedules"
   | "upload"
-  | "settings";
+  | "settings"
+  | "billing";
 
 export interface Feature {
   key: FeatureKey;
@@ -76,6 +77,12 @@ export const FEATURES: Feature[] = [
     label: "Settings",
     title: "Client settings",
     desc: "Pause/resume automation and edit this client's context.",
+  },
+  {
+    key: "billing",
+    label: "Billing",
+    title: "Billing",
+    desc: "Plan, subscription, credit balance, and usage for your account.",
   },
 ];
 
@@ -158,6 +165,13 @@ export function FeatureIcon({ feature }: { feature: FeatureKey }): ReactNode {
         <svg {...common}>
           <circle cx="12" cy="12" r="3.2" />
           <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19" />
+        </svg>
+      );
+    case "billing":
+      return (
+        <svg {...common}>
+          <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+          <path d="M2.5 9.5h19M6 14.5h4M15 14.5h3" />
         </svg>
       );
     default:
