@@ -10,6 +10,7 @@ import { connections } from "./routes/connections.js";
 import { oauthConnect, googleOAuthCallback } from "./routes/oauth.js";
 import { requireAuth } from "./auth/authorize.js";
 import { reloadSchedules } from "./engine/scheduler.js";
+import { providerStatus } from "./engine/provider.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -78,11 +79,19 @@ function checkConfig() {
   if (!process.env.DATABASE_URL) missing.push("DATABASE_URL (nothing will persist)");
   if (!process.env.ADMIN_TOKEN) missing.push("ADMIN_TOKEN (operator /api access is disabled)");
   if (!process.env.JWT_SECRET) missing.push("JWT_SECRET (customer sign-up/sign-in will fail)");
-  if (!process.env.ANTHROPIC_API_KEY) missing.push("ANTHROPIC_API_KEY (role runs & chat will fail)");
+  const provider = providerStatus();
+  if (!provider.configured) {
+    missing.push(
+      "analysis credentials (set ANTHROPIC_API_KEY, or a Claude subscription token in CLAUDE_CODE_OAUTH_TOKEN — role runs & chat will fail)",
+    );
+  }
   if (missing.length) {
     console.warn("[config] ⚠ missing environment variables:");
     for (const m of missing) console.warn(`  - ${m}`);
   }
+  console.log(
+    `[config] analysis provider = ${provider.provider} (${provider.configured ? "configured" : "NOT configured"}), model = ${provider.model}`,
+  );
   console.log(`[config] CORS_ORIGINS = ${allowedOrigins.join(", ") || "(none)"}`);
 }
 

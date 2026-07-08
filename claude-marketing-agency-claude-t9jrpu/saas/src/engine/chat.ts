@@ -2,9 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { creditsForUsage, debitCredits } from "../billing/credits.js";
+import { getClient, analysisModel } from "./provider.js";
 
-const client = new Anthropic();
-const MODEL = "claude-opus-4-8";
+// Claude client + model are resolved centrally (API key or subscription).
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -66,8 +66,8 @@ ${reportsBlock}`;
     { role: "user" as const, content: message },
   ];
 
-  const resp = await client.messages.create({
-    model: MODEL,
+  const resp = await getClient().messages.create({
+    model: analysisModel(),
     max_tokens: 2000,
     system,
     messages,

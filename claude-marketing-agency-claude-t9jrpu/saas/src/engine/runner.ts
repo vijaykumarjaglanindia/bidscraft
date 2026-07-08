@@ -4,23 +4,14 @@ import { db, schema } from "../db/index.js";
 import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
 import { creditsForUsage, debitCredits, getBalance, InsufficientCreditsError } from "../billing/credits.js";
 import { notifyReport } from "../notify/index.js";
+import { getClient, analysisModel } from "./provider.js";
 import { readSearchTermsCsv } from "../integrations/googleAds.js";
 import { decryptSecret } from "../integrations/crypto.js";
 
-// Uses ANTHROPIC_API_KEY when set; otherwise falls back to Replit AI
-// Integrations credentials (AI_INTEGRATIONS_ANTHROPIC_*) when available.
-const client = new Anthropic(
-  process.env.ANTHROPIC_API_KEY
-    ? {}
-    : {
-        // placeholder keeps the server booting when no key is set yet;
-        // role runs will fail with a clear auth error until one is provided
-        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ?? "not-configured",
-        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-      },
-);
-
-const MODEL = "claude-opus-4-8";
+// The Claude client (API key or Claude subscription OAuth token) and the model
+// are resolved centrally in ./provider.ts so role runs and chat share one
+// configuration. Read them per call so a config change takes effect without a
+// module reload.
 
 // The skills were written for a filesystem/Claude Code environment. This
 // adapter tells the model how to behave inside the platform runner instead.
@@ -241,8 +232,8 @@ export async function runRole(role: RoleDef, clientId: number) {
       ]
     : undefined;
 
-  const stream = client.messages.stream({
-    model: MODEL,
+  const stream = getClient().messages.stream({
+    model: analysisModel(),
     max_tokens: 64000,
     thinking: { type: "adaptive" },
     system: RUNNER_SYSTEM,

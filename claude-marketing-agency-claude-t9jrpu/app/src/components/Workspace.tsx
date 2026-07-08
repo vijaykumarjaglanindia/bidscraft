@@ -18,6 +18,7 @@ import { ActionsSection } from "./ActionsSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { BillingSection } from "./BillingSection";
+import { ProviderSection } from "./ProviderSection";
 import { ChatSection } from "./ChatSection";
 import { EditClient } from "./EditClient";
 import styles from "../App.module.css";
@@ -323,7 +324,11 @@ export function Workspace({
         </header>
 
         <main className={styles.main}>
-          {selected ? (
+          {active === "billing" ? (
+            <BillingSection />
+          ) : active === "ai" ? (
+            <ProviderSection />
+          ) : selected ? (
             <>
               {loading ? (
                 <div

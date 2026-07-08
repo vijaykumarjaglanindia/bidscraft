@@ -14,7 +14,8 @@ export type FeatureKey =
   | "schedules"
   | "upload"
   | "settings"
-  | "billing";
+  | "billing"
+  | "ai";
 
 export interface Feature {
   key: FeatureKey;
@@ -83,6 +84,12 @@ export const FEATURES: Feature[] = [
     label: "Billing",
     title: "Billing",
     desc: "Plan, subscription, credit balance, and usage for your account.",
+  },
+  {
+    key: "ai",
+    label: "AI Engine",
+    title: "AI Engine",
+    desc: "Which Claude backend runs your analysis — API key or subscription — and the active model.",
   },
 ];
 
@@ -172,6 +179,14 @@ export function FeatureIcon({ feature }: { feature: FeatureKey }): ReactNode {
         <svg {...common}>
           <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
           <path d="M2.5 9.5h19M6 14.5h4M15 14.5h3" />
+        </svg>
+      );
+    case "ai":
+      return (
+        <svg {...common}>
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+          <rect x="7" y="7" width="10" height="10" rx="2.5" />
+          <path d="M10.5 10.5h3v3h-3z" />
         </svg>
       );
     default:

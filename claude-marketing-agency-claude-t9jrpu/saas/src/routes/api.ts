@@ -10,6 +10,7 @@ import { executeAction } from "../integrations/index.js";
 import { chatWithAccount, type ChatTurn } from "../engine/chat.js";
 import { accountScope, adminOnly } from "../auth/authorize.js";
 import { getBalance, InsufficientCreditsError } from "../billing/credits.js";
+import { providerStatus, testProvider } from "../engine/provider.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -49,6 +50,18 @@ async function assertClient(req: Request, res: Response, clientId: number): Prom
   }
   return true;
 }
+
+// ---- Analysis provider (operator only) ----
+// Which Claude backend runs the analysis — the API key or a Claude
+// subscription — plus the active model. Secret-free.
+api.get("/provider", adminOnly, (_req, res) => {
+  res.json(providerStatus());
+});
+
+// Live one-token ping to confirm the configured provider authenticates.
+api.post("/provider/test", adminOnly, h(async (_req, res) => {
+  res.json(await testProvider());
+}));
 
 // ---- Roles ----
 api.get("/roles", (_req, res) => {

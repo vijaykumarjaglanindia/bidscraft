@@ -23,6 +23,23 @@ import type {
   Schedule,
 } from "./types";
 
+// Analysis-provider status (operator only). Mirrors the backend
+// providerStatus() / testProvider() shapes — secret-free.
+export interface ProviderStatus {
+  provider: "api" | "subscription" | "replit" | "none";
+  configured: boolean;
+  model: string;
+  source: string;
+  forced: boolean;
+}
+
+export interface ProviderTest {
+  ok: boolean;
+  provider: string;
+  model: string;
+  error?: string;
+}
+
 export const API_BASE: string =
   import.meta.env.VITE_API_BASE ?? "http://localhost:3000/api";
 
@@ -240,6 +257,11 @@ export const api = {
       method: "POST",
       body: { message, history },
     }),
+
+  // ---- Analysis provider (operator only) ----
+  provider: () => request<ProviderStatus>("/provider"),
+  testProvider: () =>
+    request<ProviderTest>("/provider/test", { method: "POST" }),
 };
 
 // ---------------------------------------------------------------------------
