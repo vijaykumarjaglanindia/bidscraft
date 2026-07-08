@@ -484,3 +484,123 @@ tbody tr:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   BRAND REFRESH — "Aurora" identity
+   Emerald signal accent on cool graphite ink, Space Grotesk /
+   Manrope / JetBrains Mono. Declared last so it re-themes the
+   token layer above by source order; the [data-theme] selectors
+   win by specificity. One place, whole product.
+   ============================================================ */
+
+:root {
+  /* Type system */
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas,
+    monospace;
+
+  /* Light palette */
+  --bg: #f5f8f6;
+  --ground: #f5f8f6;
+  --surface: #ffffff;
+  --surface-2: #eef3f0;
+  --surface-3: #e4ece7;
+  --ink: #0b1512;
+  --ink-soft: #47544e;
+  --ink-faint: #7c8a83;
+  --line: #e1e9e4;
+  --line-strong: #cbd6cf;
+  --accent: #0a8f5d;
+  --accent-fill: #12b981;
+  --accent-ink: #03271b;
+  --accent-tint: rgba(18, 185, 129, 0.12);
+  --good: #12a56f;
+  --warn: #c07d17;
+  --info: #2f74e6;
+  --bad: #cf3b39;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070a0e;
+    --ground: #070a0e;
+    --surface: #10161f;
+    --surface-2: #0b1119;
+    --surface-3: #172230;
+    --ink: #e9f1ec;
+    --ink-soft: #a4b2ab;
+    --ink-faint: #68766e;
+    --line: #1d2833;
+    --line-strong: #2a3742;
+    --accent: #35e3a3;
+    --accent-fill: #22c98c;
+    --accent-ink: #04241a;
+    --accent-tint: rgba(53, 227, 163, 0.15);
+    --good: #35e3a3;
+    --warn: #e0a447;
+    --info: #62a0f0;
+    --bad: #ec6a6c;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #f5f8f6;
+  --ground: #f5f8f6;
+  --surface: #ffffff;
+  --surface-2: #eef3f0;
+  --surface-3: #e4ece7;
+  --ink: #0b1512;
+  --ink-soft: #47544e;
+  --ink-faint: #7c8a83;
+  --line: #e1e9e4;
+  --line-strong: #cbd6cf;
+  --accent: #0a8f5d;
+  --accent-fill: #12b981;
+  --accent-ink: #03271b;
+  --accent-tint: rgba(18, 185, 129, 0.12);
+  --good: #12a56f;
+  --warn: #c07d17;
+  --info: #2f74e6;
+  --bad: #cf3b39;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070a0e;
+  --ground: #070a0e;
+  --surface: #10161f;
+  --surface-2: #0b1119;
+  --surface-3: #172230;
+  --ink: #e9f1ec;
+  --ink-soft: #a4b2ab;
+  --ink-faint: #68766e;
+  --line: #1d2833;
+  --line-strong: #2a3742;
+  --accent: #35e3a3;
+  --accent-fill: #22c98c;
+  --accent-ink: #04241a;
+  --accent-tint: rgba(53, 227, 163, 0.15);
+  --good: #35e3a3;
+  --warn: #e0a447;
+  --info: #62a0f0;
+  --bad: #ec6a6c;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.006em;
+}
+
+h1, h2, h3, h4, h5 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+code, kbd, samp, pre {
+  font-family: var(--font-mono);
+}
