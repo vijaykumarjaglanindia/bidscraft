@@ -9,6 +9,7 @@ import { reloadSchedules, runDueSchedules } from "../engine/scheduler.js";
 import { executeAction } from "../integrations/index.js";
 import { chatWithAccount, type ChatTurn } from "../engine/chat.js";
 import { accountScope, adminOnly } from "../auth/authorize.js";
+import { getBalance, InsufficientCreditsError } from "../billing/credits.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -126,6 +127,10 @@ api.post("/clients/:id/run/:role", h(async (req, res) => {
     const result = await runRole(role, id);
     res.json(result);
   } catch (err) {
+    if (err instanceof InsufficientCreditsError) {
+      res.status(402).json({ error: err.message, balance: err.balance });
+      return;
+    }
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
 }));
@@ -357,6 +362,14 @@ api.post("/clients/:id/chat", h(async (req, res) => {
   if (scope !== null && c.accountId !== scope) {
     res.status(404).json({ error: "client not found" });
     return;
+  }
+  // Credit gate (multi-tenant only).
+  if (c.accountId) {
+    const balance = await getBalance(c.accountId);
+    if (balance < 1) {
+      res.status(402).json({ error: new InsufficientCreditsError(balance).message, balance });
+      return;
+    }
   }
   const turns: ChatTurn[] = Array.isArray(history)
     ? history

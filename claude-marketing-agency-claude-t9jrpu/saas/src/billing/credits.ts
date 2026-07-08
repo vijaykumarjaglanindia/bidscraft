@@ -10,6 +10,23 @@ import { db, schema } from "../db/index.js";
 const TOKENS_PER_CREDIT = 2_000;
 const MIN_CREDITS_PER_RUN = 1;
 
+// Credits granted to a brand-new account so it can try the product before
+// subscribing. Configurable via SIGNUP_CREDITS (default 25).
+export function signupCredits(): number {
+  const n = Number(process.env.SIGNUP_CREDITS);
+  return Number.isFinite(n) && n >= 0 ? n : 25;
+}
+
+// Thrown when an account has run out of credits. Mapped to HTTP 402 by callers.
+export class InsufficientCreditsError extends Error {
+  constructor(public readonly balance: number) {
+    super(
+      `insufficient credits (balance ${balance}). Top up or upgrade your plan to keep running roles.`,
+    );
+    this.name = "InsufficientCreditsError";
+  }
+}
+
 export function creditsForUsage(usage: {
   input_tokens?: number | null;
   output_tokens?: number | null;

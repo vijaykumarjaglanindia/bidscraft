@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { desc, eq, and, gte } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { RoleDef, loadSkillPrompt, loadActionPolicy } from "./roles.js";
-import { creditsForUsage, debitCredits } from "../billing/credits.js";
+import { creditsForUsage, debitCredits, getBalance, InsufficientCreditsError } from "../billing/credits.js";
+import { notifyReport } from "../notify/index.js";
 import { readSearchTermsCsv } from "../integrations/googleAds.js";
 import { decryptSecret } from "../integrations/crypto.js";
 
@@ -158,6 +159,13 @@ export async function runRole(role: RoleDef, clientId: number) {
   if (!c.configured)
     throw new Error(`client ${clientId} is not configured — finish onboarding first`);
 
+  // Credit gate (multi-tenant only; the operator/free-of-account tier is
+  // unmetered). Blocks the run before spending any tokens when out of credits.
+  if (c.accountId) {
+    const balance = await getBalance(c.accountId);
+    if (balance < 1) throw new InsufficientCreditsError(balance);
+  }
+
   const datasets = role.needsAdData
     ? await db
         .select()
@@ -284,6 +292,19 @@ export async function runRole(role: RoleDef, clientId: number) {
     creditsSpent = creditsForUsage(final.usage);
     await debitCredits(c.accountId, creditsSpent, "role_run", report.id, { role: role.key });
   }
+
+  // Deliver the report (email / Slack) if configured — best-effort, never
+  // blocks or fails the run.
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+  await notifyReport({
+    clientName: c.name,
+    clientWebsite: c.website,
+    role: role.title,
+    reportId: report.id,
+    actionsQueued: proposed.length,
+    reportUrl: appUrl ? `${appUrl}` : undefined,
+    excerpt: text.slice(0, 400),
+  });
 
   return {
     reportId: report.id,

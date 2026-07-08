@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, Response, NextFunction } from "express";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { db, schema } from "../db/index.js";
 import { PLANS, getPlan, publicPlans } from "../billing/plans.js";
@@ -35,6 +35,27 @@ billing.get(
       return;
     }
     res.json({ account, creditBalance: await getBalance(accountId) });
+  }),
+);
+
+// Recent credit-ledger entries for the current account (usage history).
+billing.get(
+  "/ledger",
+  requireUser,
+  h(async (req, res) => {
+    const { accountId } = req.session!;
+    const entries = await db
+      .select({
+        id: schema.creditLedger.id,
+        delta: schema.creditLedger.delta,
+        reason: schema.creditLedger.reason,
+        createdAt: schema.creditLedger.createdAt,
+      })
+      .from(schema.creditLedger)
+      .where(eq(schema.creditLedger.accountId, accountId))
+      .orderBy(desc(schema.creditLedger.createdAt))
+      .limit(100);
+    res.json({ entries });
   }),
 );
 

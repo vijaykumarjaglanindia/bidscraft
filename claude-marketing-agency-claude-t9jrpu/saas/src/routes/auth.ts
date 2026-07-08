@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { hashPassword, verifyPassword, signToken, requireUser } from "../auth/session.js";
+import { grantCredits, signupCredits } from "../billing/credits.js";
 
 export const auth = Router();
 
@@ -49,6 +50,8 @@ auth.post(
         role: "owner",
       })
       .returning({ id: schema.users.id, email: schema.users.email, role: schema.users.role });
+    // Starter credits so a new account can try the product before subscribing.
+    await grantCredits(account.id, signupCredits(), "signup_bonus");
     const token = signToken({ userId: user.id, accountId: account.id, role: user.role });
     res.status(201).json({ token, user, account: { id: account.id, planKey: account.planKey } });
   }),
