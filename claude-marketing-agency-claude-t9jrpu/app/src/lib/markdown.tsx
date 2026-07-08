@@ -187,6 +187,59 @@ export function renderMarkdown(source: string): ReactNode {
       continue;
     }
 
+    // GFM pipe table: a header row followed by a separator row of dashes.
+    // Enterprise reports lean on these for metrics; render as a real table.
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])
+    ) {
+      flushParagraph();
+      const splitRow = (l: string): string[] =>
+        l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const headers = splitRow(line);
+      const aligns = splitRow(lines[i + 1]).map((sep) => {
+        const l = sep.startsWith(":");
+        const r = sep.endsWith(":");
+        return l && r ? "center" : r ? "right" : l ? "left" : "";
+      });
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      const alignOf = (c: number) =>
+        (aligns[c] || undefined) as "left" | "right" | "center" | undefined;
+      blocks.push(
+        <div key={nextKey()} className="md-table-wrap">
+          <table className="md-table">
+            <thead>
+              <tr>
+                {headers.map((h, c) => (
+                  <th key={nextKey()} style={{ textAlign: alignOf(c) }}>
+                    {renderInline(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={nextKey()}>
+                  {headers.map((_, c) => (
+                    <td key={nextKey()} style={{ textAlign: alignOf(c) }}>
+                      {renderInline(r[c] ?? "")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
     // Otherwise accumulate into a paragraph
     paragraph.push(line.trim());
     i++;
