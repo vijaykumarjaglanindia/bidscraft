@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: backend (saas)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: claude-marketing-agency-claude-t9jrpu/saas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: claude-marketing-agency-claude-t9jrpu/saas/package-lock.json
+      - name: Install
+        run: npm ci || npm install
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm run test
+
+  dashboard:
+    name: dashboard (app)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: claude-marketing-agency-claude-t9jrpu/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: claude-marketing-agency-claude-t9jrpu/app/package-lock.json
+      - name: Install
+        run: npm ci || npm install
+      - name: Build
+        run: npm run build
+
+  web:
+    name: web (marketing site)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: claude-marketing-agency-claude-t9jrpu/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: claude-marketing-agency-claude-t9jrpu/web/package-lock.json
+      - name: Install
+        run: npm ci || npm install
+      - name: Build
+        run: npm run build
