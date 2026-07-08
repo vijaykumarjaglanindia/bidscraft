@@ -141,7 +141,15 @@ function parseActions(report: string): Array<{
   return out;
 }
 
-export async function runRole(role: RoleDef, clientId: number) {
+// Optional real-time hooks. When provided (the streaming run endpoint), the
+// runner reports phase changes and streams the report text as Claude writes it.
+export interface RunHooks {
+  onStatus?: (label: string) => void;
+  onDelta?: (text: string) => void;
+}
+
+export async function runRole(role: RoleDef, clientId: number, hooks: RunHooks = {}) {
+  const status = (s: string) => hooks.onStatus?.(s);
   const [c] = await db
     .select()
     .from(schema.clients)
@@ -156,6 +164,8 @@ export async function runRole(role: RoleDef, clientId: number) {
     const balance = await getBalance(c.accountId);
     if (balance < 1) throw new InsufficientCreditsError(balance);
   }
+
+  status(role.needsAdData ? "Gathering datasets…" : "Preparing context…");
 
   const datasets = role.needsAdData
     ? await db
@@ -182,6 +192,7 @@ export async function runRole(role: RoleDef, clientId: number) {
       );
     if (gconn?.refreshTokenEnc && (gconn.status === "read_only" || gconn.status === "write_enabled")) {
       try {
+        status("Reading live Google Ads data…");
         const refresh = decryptSecret(gconn.refreshTokenEnc);
         const csv = await readSearchTermsCsv(
           {
@@ -232,6 +243,7 @@ export async function runRole(role: RoleDef, clientId: number) {
       ]
     : undefined;
 
+  status(`Analyzing with ${analysisModel()}…`);
   const stream = getClient().messages.stream({
     model: analysisModel(),
     max_tokens: 64000,
@@ -243,7 +255,14 @@ export async function runRole(role: RoleDef, clientId: number) {
     ...(tools ? { tools } : {}),
   });
 
+  // Stream the report text to the caller as it is generated. The `actions`
+  // fence is stripped from what the UI shows (see the route) so only the
+  // human-readable report streams live.
+  if (hooks.onDelta) stream.on("text", (delta) => hooks.onDelta!(delta));
+  if (role.web) status("Researching the web + analyzing…");
+
   const final = await stream.finalMessage();
+  status("Saving report & queuing actions…");
   const text = final.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)

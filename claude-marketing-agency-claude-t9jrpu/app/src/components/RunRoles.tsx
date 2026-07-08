@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api, ApiError } from "../api";
 import type { Role } from "../types";
@@ -86,15 +86,29 @@ export function RunRoles({
   const [status, setStatus] = useState<
     { kind: "info" | "success" | "error"; text: string } | null
   >(null);
+  // Real-time run state: the phase label and the report text as it streams in.
+  const [phase, setPhase] = useState<string>("");
+  const [live, setLive] = useState<string>("");
+  const [liveRole, setLiveRole] = useState<string>("");
+  const liveRef = useRef<HTMLPreElement>(null);
+
+  // Keep the live console pinned to the newest text as it grows.
+  useEffect(() => {
+    if (liveRef.current) liveRef.current.scrollTop = liveRef.current.scrollHeight;
+  }, [live]);
 
   async function run(role: Role) {
     setRunning(role.key);
-    setStatus({
-      kind: "info",
-      text: `Running “${role.title}”… a full role run can take a few minutes.`,
-    });
+    setLiveRole(role.title);
+    setLive("");
+    setPhase("Starting…");
+    setStatus({ kind: "info", text: `Running “${role.title}” live…` });
     try {
-      const res = await api.runRole(clientId, role.key);
+      const res = await api.runStream(clientId, role.key, {
+        onStatus: (label) => setPhase(label),
+        onDelta: (_t, full) => setLive(full),
+      });
+      setPhase("Complete");
       setStatus({
         kind: "success",
         text: `Done — report #${res.reportId}, ${res.actionsQueued} action${
@@ -103,6 +117,7 @@ export function RunRoles({
       });
       onRan(res.reportId);
     } catch (err) {
+      setPhase("Failed");
       setStatus({
         kind: "error",
         text: `Failed: ${err instanceof ApiError ? err.message : String(err)}`,
@@ -167,6 +182,68 @@ export function RunRoles({
       {status ? (
         <div style={{ marginTop: 14 }}>
           <Notice kind={status.kind}>{status.text}</Notice>
+        </div>
+      ) : null}
+
+      {busy || live ? (
+        <div
+          style={{
+            marginTop: 14,
+            border: "1px solid var(--line)",
+            borderRadius: "var(--r, 10px)",
+            background: "var(--surface-2)",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "10px 14px",
+              borderBottom: "1px solid var(--line)",
+              fontFamily: "var(--font-mono)",
+              fontSize: 12,
+              letterSpacing: "0.02em",
+              textTransform: "uppercase",
+              color: "var(--ink-soft)",
+            }}
+          >
+            {busy ? <Spinner /> : null}
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 999,
+                background: busy ? "var(--accent-fill)" : "var(--good)",
+                boxShadow: busy ? "0 0 0 4px var(--accent-tint)" : "none",
+                display: "inline-block",
+              }}
+              aria-hidden="true"
+            />
+            <span>Live analysis{liveRole ? ` · ${liveRole}` : ""}</span>
+            <span style={{ marginLeft: "auto", color: "var(--ink-faint)" }}>
+              {phase}
+            </span>
+          </div>
+          <pre
+            ref={liveRef}
+            style={{
+              margin: 0,
+              padding: "14px 16px",
+              maxHeight: 380,
+              overflowY: "auto",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              fontFamily: "var(--font-mono)",
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: "var(--ink)",
+            }}
+          >
+            {live || (busy ? "Waiting for the model to start writing…" : "")}
+            {busy ? <span className={styles.caret} aria-hidden="true" /> : null}
+          </pre>
         </div>
       ) : null}
     </Card>

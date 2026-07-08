@@ -148,6 +148,58 @@ api.post("/clients/:id/run/:role", h(async (req, res) => {
   }
 }));
 
+// Real-time role run over Server-Sent Events: streams status phases and the
+// report text as Claude writes it, then a final `done` with the persisted
+// result (reportId, actionsQueued, creditsSpent). The dashboard reads this with
+// fetch() so the Authorization header still applies (EventSource can't send it).
+api.post("/clients/:id/run/:role/stream", h(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    res.status(400).json({ error: "invalid client id" });
+    return;
+  }
+  const role = getRole(req.params.role);
+  if (!role) {
+    res.status(404).json({ error: `unknown role '${req.params.role}'` });
+    return;
+  }
+  if (!(await assertClient(req, res, id))) return;
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no"); // disable proxy buffering (nginx)
+  res.flushHeaders?.();
+
+  const send = (event: string, data: unknown) => {
+    if (res.writableEnded) return;
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  // Heartbeat keeps the connection alive through idle phases (web research).
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(": ping\n\n");
+  }, 15000);
+
+  send("status", { label: "Starting…" });
+  try {
+    const result = await runRole(role, id, {
+      onStatus: (label) => send("status", { label }),
+      onDelta: (text) => send("delta", { text }),
+    });
+    send("done", result);
+  } catch (err) {
+    if (err instanceof InsufficientCreditsError) {
+      send("error", { status: 402, error: err.message, balance: err.balance });
+    } else {
+      send("error", { status: 500, error: err instanceof Error ? err.message : String(err) });
+    }
+  } finally {
+    clearInterval(heartbeat);
+    if (!res.writableEnded) res.end();
+  }
+}));
+
 // ---- Datasets (CSV fallback for ad data) ----
 api.post("/clients/:id/datasets", upload.single("file"), h(async (req, res) => {
   const id = parseId(req.params.id);

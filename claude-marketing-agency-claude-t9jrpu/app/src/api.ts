@@ -40,6 +40,89 @@ export interface ProviderTest {
   error?: string;
 }
 
+// Handlers for a real-time (SSE) role run.
+export interface RunStreamHandlers {
+  onStatus?: (label: string) => void;
+  onDelta?: (text: string, full: string) => void;
+  signal?: AbortSignal;
+}
+
+// Stream a role run over Server-Sent Events. Parses the event framing from the
+// fetch body reader and dispatches to handlers; resolves with the final
+// RunResult or throws ApiError.
+async function runRoleStream(
+  clientId: number,
+  role: string,
+  handlers: RunStreamHandlers,
+): Promise<RunResult> {
+  const res = await fetch(`${API_BASE}/clients/${clientId}/run/${role}/stream`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${authToken}` },
+    signal: handlers.signal,
+  });
+  if (!res.ok || !res.body) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const j = await res.json();
+      if (j?.error) msg = j.error;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(msg, res.status);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let full = "";
+  let result: RunResult | null = null;
+  let failure: ApiError | null = null;
+
+  const handleEvent = (event: string, data: string) => {
+    if (!data) return;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const p = payload as Record<string, unknown>;
+    if (event === "status") handlers.onStatus?.(String(p.label ?? ""));
+    else if (event === "delta") {
+      const t = String(p.text ?? "");
+      full += t;
+      handlers.onDelta?.(t, full);
+    } else if (event === "done") result = payload as RunResult;
+    else if (event === "error") {
+      failure = new ApiError(String(p.error ?? "run failed"), Number(p.status ?? 500));
+    }
+  };
+
+  // SSE frames are separated by a blank line; each frame has `event:` and
+  // `data:` lines (comments beginning ':' are heartbeats — ignored).
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buf.indexOf("\n\n")) !== -1) {
+      const frame = buf.slice(0, sep);
+      buf = buf.slice(sep + 2);
+      let event = "message";
+      let data = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      handleEvent(event, data);
+    }
+  }
+
+  if (failure) throw failure;
+  if (!result) throw new ApiError("stream ended before completion", 500);
+  return result;
+}
+
 export const API_BASE: string =
   import.meta.env.VITE_API_BASE ?? "http://localhost:3000/api";
 
@@ -170,6 +253,15 @@ export const api = {
   // ---- Run a role ----
   runRole: (clientId: number, role: string) =>
     request<RunResult>(`/clients/${clientId}/run/${role}`, { method: "POST" }),
+
+  // Real-time run: streams status phases + report text over SSE. Read with
+  // fetch (not EventSource) so the Authorization header applies. Returns the
+  // final RunResult; calls handlers as events arrive.
+  runStream: (
+    clientId: number,
+    role: string,
+    handlers: RunStreamHandlers = {},
+  ): Promise<RunResult> => runRoleStream(clientId, role, handlers),
 
   // ---- Datasets (multipart) ----
   uploadDataset: (clientId: number, file: File, kind: DatasetKind) => {
