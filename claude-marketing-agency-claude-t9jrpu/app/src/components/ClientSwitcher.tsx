@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { api, ApiError } from "../api";
 import type { Client } from "../types";
 import { Field, Notice, Spinner } from "./ui";
+import { ClientContextFields } from "./ClientContextFields";
 import styles from "./ClientSwitcher.module.css";
 
 // Strip protocol / www / trailing slash for a compact host label.
@@ -12,15 +13,6 @@ function siteLabel(website: string): string {
     .replace(/^www\./i, "")
     .replace(/\/$/, "");
 }
-
-const CONTEXT_PLACEHOLDER = `{
-  "business": "…",
-  "products": [],
-  "conversions": [],
-  "targets": {},
-  "competitors": [],
-  "brand": { "voice": "", "verifiedClaims": [] }
-}`;
 
 // Compact client control for the sidebar: shows the selected client and opens a
 // menu to switch clients or start "+ New client". The create form (and its
@@ -44,7 +36,9 @@ export function ClientSwitcher({
   // ---- create-client form state (ported verbatim from Sidebar) ----
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
-  const [context, setContext] = useState("");
+  const [context, setContext] = useState<Record<string, unknown>>({});
+  // Bump to remount the context fields (and thus clear them) on reset.
+  const [ctxSeq, setCtxSeq] = useState(0);
   const [configured, setConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +77,8 @@ export function ClientSwitcher({
   function reset() {
     setName("");
     setWebsite("");
-    setContext("");
+    setContext({});
+    setCtxSeq((n) => n + 1);
     setConfigured(false);
     setError(null);
   }
@@ -102,24 +97,12 @@ export function ClientSwitcher({
     e.preventDefault();
     setError(null);
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(context);
-    } catch {
-      setError("Context must be valid JSON.");
-      return;
-    }
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setError("Context must be a JSON object.");
-      return;
-    }
-
     setBusy(true);
     try {
       const created = await api.createClient({
         name: name.trim(),
         website: website.trim(),
-        context: parsed,
+        context,
         configured,
       });
       onCreated(created);
@@ -260,17 +243,28 @@ export function ClientSwitcher({
                   disabled={busy}
                 />
               </Field>
-              <Field label="Context (JSON object)" htmlFor="nc-ctx">
-                <textarea
-                  id="nc-ctx"
-                  rows={9}
-                  value={context}
-                  onChange={(e) => setContext(e.target.value)}
-                  placeholder={CONTEXT_PLACEHOLDER}
-                  spellCheck={false}
+              <div>
+                <div
+                  style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}
+                >
+                  Business context
+                </div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--ink-faint)",
+                    marginBottom: 12,
+                  }}
+                >
+                  Tell the AI about this business. Everything is optional — fill
+                  in what you know and refine it later.
+                </div>
+                <ClientContextFields
+                  key={ctxSeq}
                   disabled={busy}
+                  onChange={setContext}
                 />
-              </Field>
+              </div>
               <label
                 style={{
                   display: "inline-flex",
