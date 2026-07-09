@@ -17,8 +17,15 @@ export function Notice({
   kind: NoticeKind;
   children: ReactNode;
 }) {
+  // Errors are assertive so a screen reader interrupts and announces them (a
+  // failed save/approve/send must not be missed); other notices are polite.
+  const isError = kind === "error";
   return (
-    <div className={`${styles.notice} ${styles[kind]}`} role="status">
+    <div
+      className={`${styles.notice} ${styles[kind]}`}
+      role={isError ? "alert" : "status"}
+      aria-live={isError ? "assertive" : "polite"}
+    >
       <span className={styles.icon} aria-hidden="true">
         {ICONS[kind]}
       </span>

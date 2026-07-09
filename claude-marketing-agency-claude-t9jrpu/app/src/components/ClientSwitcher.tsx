@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { api, ApiError } from "../api";
 import type { Client } from "../types";
 import { Field, Notice, Spinner } from "./ui";
+import { ClientContextFields } from "./ClientContextFields";
 import styles from "./ClientSwitcher.module.css";
 
 // Strip protocol / www / trailing slash for a compact host label.
@@ -13,15 +14,6 @@ function siteLabel(website: string): string {
     .replace(/\/$/, "");
 }
 
-const CONTEXT_PLACEHOLDER = `{
-  "business": "…",
-  "products": [],
-  "conversions": [],
-  "targets": {},
-  "competitors": [],
-  "brand": { "voice": "", "verifiedClaims": [] }
-}`;
-
 // Compact client control for the sidebar: shows the selected client and opens a
 // menu to switch clients or start "+ New client". The create form (and its
 // exact submit/validation behavior) is preserved from the old sidebar roster.
@@ -29,12 +21,16 @@ export function ClientSwitcher({
   clients,
   selectedId,
   selected,
+  openCreateSignal,
   onSelect,
   onCreated,
 }: {
   clients: Client[];
   selectedId: number | null;
   selected: Client | null;
+  // Incremented by the parent to open the "New client" modal from elsewhere
+  // (e.g. the empty-state CTA in the main content).
+  openCreateSignal?: number;
   onSelect: (id: number) => void;
   onCreated: (client: Client) => void;
 }) {
@@ -44,12 +40,30 @@ export function ClientSwitcher({
   // ---- create-client form state (ported verbatim from Sidebar) ----
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
-  const [context, setContext] = useState("");
+  const [context, setContext] = useState<Record<string, unknown>>({});
+  // Bump to remount the context fields (and thus clear them) on reset.
+  const [ctxSeq, setCtxSeq] = useState(0);
   const [configured, setConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const firstFieldRef = useRef<HTMLInputElement | null>(null);
+  // Remembers what was focused before the modal opened, to restore on close.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  // Open the create modal when the parent bumps the signal (skip the initial
+  // mount value so it doesn't pop open on load).
+  const firstSignal = useRef(true);
+  useEffect(() => {
+    if (firstSignal.current) {
+      firstSignal.current = false;
+      return;
+    }
+    openCreate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCreateSignal]);
 
   // Close the switcher menu on outside click or Escape.
   useEffect(() => {
@@ -70,20 +84,50 @@ export function ClientSwitcher({
     };
   }, [menuOpen]);
 
-  // Escape closes the create modal.
+  // Modal keyboard behaviour: Escape closes; Tab is trapped inside the dialog so
+  // keyboard/screen-reader users can't wander into the page behind it. Focus the
+  // first field on open and restore focus to the trigger on close.
   useEffect(() => {
     if (!createOpen) return;
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    // Focus the first field after the modal paints.
+    const t = setTimeout(() => firstFieldRef.current?.focus(), 0);
+
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") closeCreate();
+      if (e.key === "Escape") {
+        closeCreate();
+        return;
+      }
+      if (e.key !== "Tab" || !modalRef.current) return;
+      const focusable = modalRef.current.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && activeEl === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && activeEl === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      // Restore focus to whatever opened the modal.
+      returnFocusRef.current?.focus?.();
+    };
   }, [createOpen]);
 
   function reset() {
     setName("");
     setWebsite("");
-    setContext("");
+    setContext({});
+    setCtxSeq((n) => n + 1);
     setConfigured(false);
     setError(null);
   }
@@ -102,24 +146,12 @@ export function ClientSwitcher({
     e.preventDefault();
     setError(null);
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(context);
-    } catch {
-      setError("Context must be valid JSON.");
-      return;
-    }
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setError("Context must be a JSON object.");
-      return;
-    }
-
     setBusy(true);
     try {
       const created = await api.createClient({
         name: name.trim(),
         website: website.trim(),
-        context: parsed,
+        context,
         configured,
       });
       onCreated(created);
@@ -221,6 +253,7 @@ export function ClientSwitcher({
       {createOpen ? (
         <div className={styles.modalBackdrop} onMouseDown={closeCreate}>
           <div
+            ref={modalRef}
             className={styles.modal}
             role="dialog"
             aria-modal="true"
@@ -241,6 +274,7 @@ export function ClientSwitcher({
             <form className={styles.form} onSubmit={submit}>
               <Field label="Client name" htmlFor="nc-name">
                 <input
+                  ref={firstFieldRef}
                   id="nc-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -260,17 +294,28 @@ export function ClientSwitcher({
                   disabled={busy}
                 />
               </Field>
-              <Field label="Context (JSON object)" htmlFor="nc-ctx">
-                <textarea
-                  id="nc-ctx"
-                  rows={9}
-                  value={context}
-                  onChange={(e) => setContext(e.target.value)}
-                  placeholder={CONTEXT_PLACEHOLDER}
-                  spellCheck={false}
+              <div>
+                <div
+                  style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}
+                >
+                  Business context
+                </div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--ink-faint)",
+                    marginBottom: 12,
+                  }}
+                >
+                  Tell the AI about this business. Everything is optional — fill
+                  in what you know and refine it later.
+                </div>
+                <ClientContextFields
+                  key={ctxSeq}
                   disabled={busy}
+                  onChange={setContext}
                 />
-              </Field>
+              </div>
               <label
                 style={{
                   display: "inline-flex",

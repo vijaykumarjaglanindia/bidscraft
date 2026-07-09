@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { hashPassword, verifyPassword, signToken, requireUser } from "../auth/session.js";
 import { grantCredits, signupCredits } from "../billing/credits.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 
 export const auth = Router();
 
@@ -14,10 +15,19 @@ const h =
 
 const emailRe = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+// Throttle the unauthenticated credential endpoints per IP: enough headroom for
+// a human fat-fingering a password, tight enough to stop brute-force / spam.
+const credentialLimiter = rateLimit({
+  name: "auth",
+  windowMs: 5 * 60_000,
+  max: 12,
+});
+
 // Sign up: creates an account + its owner user. Starts on the free plan;
 // choosing a paid plan happens at checkout (see routes/billing.ts).
 auth.post(
   "/signup",
+  credentialLimiter,
   h(async (req, res) => {
     const { email, password, name, accountName } = req.body ?? {};
     if (!email || !emailRe.test(String(email))) {
@@ -59,6 +69,7 @@ auth.post(
 
 auth.post(
   "/login",
+  credentialLimiter,
   h(async (req, res) => {
     const { email, password } = req.body ?? {};
     if (!email || !password) {

@@ -11,9 +11,21 @@ import { chatWithAccount, type ChatTurn } from "../engine/chat.js";
 import { accountScope, adminOnly } from "../auth/authorize.js";
 import { getBalance, InsufficientCreditsError } from "../billing/credits.js";
 import { providerStatus, testProvider } from "../engine/provider.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 
 export const api = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+// Throttle the token-expensive endpoints (role runs and chat) per caller so a
+// single account can't stampede the model — protecting both cost and latency
+// for everyone else. Keyed by account (customers) or "admin" (operator).
+const analysisLimiter = rateLimit({
+  name: "analysis",
+  windowMs: 60_000,
+  max: 20,
+  keyOf: (req) =>
+    req.auth?.mode === "user" ? `acct:${req.auth.accountId}` : "admin",
+});
 
 // Express 4 does not forward rejections from async handlers to the error
 // middleware, so an unhandled DB error would leave the request hanging. Wrap
@@ -124,7 +136,7 @@ api.patch("/clients/:id", h(async (req, res) => {
 }));
 
 // ---- Run a role now ----
-api.post("/clients/:id/run/:role", h(async (req, res) => {
+api.post("/clients/:id/run/:role", analysisLimiter, h(async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) {
     res.status(400).json({ error: "invalid client id" });
@@ -152,7 +164,7 @@ api.post("/clients/:id/run/:role", h(async (req, res) => {
 // report text as Claude writes it, then a final `done` with the persisted
 // result (reportId, actionsQueued, creditsSpent). The dashboard reads this with
 // fetch() so the Authorization header still applies (EventSource can't send it).
-api.post("/clients/:id/run/:role/stream", h(async (req, res) => {
+api.post("/clients/:id/run/:role/stream", analysisLimiter, h(async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) {
     res.status(400).json({ error: "invalid client id" });
@@ -181,15 +193,29 @@ api.post("/clients/:id/run/:role/stream", h(async (req, res) => {
     if (!res.writableEnded) res.write(": ping\n\n");
   }, 15000);
 
+  // If the browser tab closes mid-run, abort the Claude request instead of
+  // letting it keep generating (and billing) tokens no one will ever see.
+  const ac = new AbortController();
+  let disconnected = false;
+  req.on("close", () => {
+    if (!res.writableEnded) {
+      disconnected = true;
+      ac.abort();
+    }
+  });
+
   send("status", { label: "Starting…" });
   try {
     const result = await runRole(role, id, {
       onStatus: (label) => send("status", { label }),
       onDelta: (text) => send("delta", { text }),
+      signal: ac.signal,
     });
     send("done", result);
   } catch (err) {
-    if (err instanceof InsufficientCreditsError) {
+    if (disconnected) {
+      // Client is already gone; nothing to send.
+    } else if (err instanceof InsufficientCreditsError) {
       send("error", { status: 402, error: err.message, balance: err.balance });
     } else {
       send("error", { status: 500, error: err instanceof Error ? err.message : String(err) });
@@ -407,7 +433,7 @@ api.post("/actions/:id/execute", h(async (req, res) => {
 }));
 
 // ---- Chat with an account ----
-api.post("/clients/:id/chat", h(async (req, res) => {
+api.post("/clients/:id/chat", analysisLimiter, h(async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) {
     res.status(400).json({ error: "invalid client id" });

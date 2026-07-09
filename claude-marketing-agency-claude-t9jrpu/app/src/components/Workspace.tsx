@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { api, ApiError } from "../api";
+import { api, ApiError, AbortedError } from "../api";
 import type { AuthUser } from "../api";
 import type { Action, Client, ReportSummary, Role, Schedule } from "../types";
 import type { Theme } from "../lib/useTheme";
@@ -61,6 +61,11 @@ export function Workspace({
 
   const [active, setActive] = useState<FeatureKey>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Bumped to ask the ClientSwitcher to open its "New client" modal, so the
+  // primary onboarding CTA is reachable from the main content (not just the
+  // sidebar dropdown — which is collapsed on mobile).
+  const [openCreateSignal, setOpenCreateSignal] = useState(0);
+  const requestCreateClient = useCallback(() => setOpenCreateSignal((n) => n + 1), []);
 
   // ---- Client-scoped shared data (ported from ClientPanel) ----
   const [reports, setReports] = useState<ReportSummary[]>([]);
@@ -85,28 +90,36 @@ export function Workspace({
     setSchedules(await api.schedules(clientId));
   }, [clientId]);
 
-  const loadAll = useCallback(async () => {
-    if (clientId == null) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [r, a, s] = await Promise.all([
-        api.reports(clientId),
-        api.actions(clientId),
-        api.schedules(clientId),
-      ]);
-      setReports(r);
-      setActions(a);
-      setSchedules(s);
-    } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [clientId]);
+  const loadAll = useCallback(
+    async (signal?: AbortSignal) => {
+      if (clientId == null) return;
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const [r, a, s] = await Promise.all([
+          api.reports(clientId, signal),
+          api.actions(clientId, signal),
+          api.schedules(clientId, signal),
+        ]);
+        setReports(r);
+        setActions(a);
+        setSchedules(s);
+      } catch (err) {
+        // A superseded request (client switched mid-load) is not an error and
+        // must not touch state — a later handler now owns it.
+        if (err instanceof AbortedError || signal?.aborted) return;
+        setLoadError(err instanceof ApiError ? err.message : String(err));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [clientId],
+  );
 
   // Reset view + reload whenever the selected client changes. Resetting to the
-  // Overview tab on client switch is the intended behavior.
+  // Overview tab on client switch is the intended behavior. The AbortController
+  // guarantees an in-flight load for the previous client can't resolve last and
+  // overwrite the newly selected client's data (stale-response race).
   useEffect(() => {
     setActive("overview");
     setOpenReportId(null);
@@ -119,7 +132,9 @@ export function Workspace({
       setLoading(false);
       return;
     }
-    void loadAll();
+    const ac = new AbortController();
+    void loadAll(ac.signal);
+    return () => ac.abort();
   }, [clientId, loadAll]);
 
   const handleRan = useCallback(
@@ -167,11 +182,20 @@ export function Workspace({
           />
         );
       case "actions":
-        return <ActionsSection actions={actions} onChanged={reloadActions} />;
+        return (
+          <ActionsSection
+            actions={actions}
+            approverName={accountLabel}
+            onChanged={reloadActions}
+          />
+        );
       case "reports":
         return (
           <ReportsSection
             reports={reports}
+            actions={actions}
+            approverName={accountLabel}
+            onActionChanged={reloadActions}
             openReportId={openReportId}
             onOpen={setOpenReportId}
             onClose={() => setOpenReportId(null)}
@@ -228,6 +252,7 @@ export function Workspace({
             clients={clients}
             selectedId={selectedId}
             selected={selected}
+            openCreateSignal={openCreateSignal}
             onSelect={(id) => {
               onSelect(id);
               setMobileNavOpen(false);
@@ -365,10 +390,18 @@ export function Workspace({
               </span>
               <h2>Welcome to the flight deck</h2>
               <p>
-                No clients on the roster yet. Use the client switcher in the
-                sidebar to create your first client, then start running roles,
-                queueing actions, and pulling live reports.
+                Add your first client to start running roles, queueing actions,
+                and pulling live reports. It takes about a minute — everything is
+                optional and you can refine it later.
               </p>
+              <button
+                type="button"
+                className="primary"
+                onClick={requestCreateClient}
+                style={{ marginTop: 6 }}
+              >
+                + Create your first client
+              </button>
             </div>
           ) : (
             <div className={styles.emptyState}>
@@ -380,6 +413,14 @@ export function Workspace({
                 Pick a client from the switcher in the sidebar to take the
                 controls, or create a new one to get started.
               </p>
+              <button
+                type="button"
+                className="primary"
+                onClick={requestCreateClient}
+                style={{ marginTop: 6 }}
+              >
+                + New client
+              </button>
             </div>
           )}
         </main>

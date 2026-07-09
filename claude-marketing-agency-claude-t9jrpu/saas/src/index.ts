@@ -11,6 +11,18 @@ import { oauthConnect, googleOAuthCallback } from "./routes/oauth.js";
 import { requireAuth } from "./auth/authorize.js";
 import { reloadSchedules } from "./engine/scheduler.js";
 import { providerStatus } from "./engine/provider.js";
+import { pingDb } from "./db/index.js";
+
+// Last line of defence: a promise rejection or throw that escapes the request
+// path (e.g. inside a timer or a fire-and-forget task) would otherwise crash the
+// process with no context, or — worse on some Node versions — be swallowed. Log
+// it loudly and keep serving; a supervisor can restart on repeated failures.
+process.on("unhandledRejection", (reason) => {
+  console.error("[fatal] unhandledRejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[fatal] uncaughtException:", err);
+});
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -47,7 +59,22 @@ app.post("/billing/webhook", express.raw({ type: "application/json" }), billingW
 
 app.use(express.json({ limit: "5mb" }));
 
+// Liveness: is the process up? Cheap and dependency-free — use for the
+// container/load-balancer liveness probe.
 app.get("/health", (_req, res) => res.json({ ok: true }));
+
+// Readiness: can the app actually serve traffic? Pings the DB and reports
+// analysis-provider config. Returns 503 when a dependency is down so an
+// orchestrator holds traffic instead of routing to a broken instance.
+app.get("/health/ready", async (_req, res) => {
+  const [dbOk, provider] = [await pingDb(), providerStatus()];
+  const ok = dbOk && provider.configured;
+  res.status(ok ? 200 : 503).json({
+    ok,
+    db: dbOk ? "up" : "down",
+    provider: { configured: provider.configured, name: provider.provider },
+  });
+});
 
 // Public OAuth callback (Google redirects the browser here after consent).
 app.get("/oauth/google/callback", googleOAuthCallback);
@@ -69,7 +96,11 @@ app.use(express.static(path.join(here, "..", "public")));
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("[api] unhandled error:", err);
   if (res.headersSent) return;
-  res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  // Return a generic message — never echo raw driver/DB errors to the client,
+  // which can disclose internal structure. Full detail is logged above.
+  res
+    .status(500)
+    .json({ error: "Something went wrong. Please try again in a moment." });
 });
 
 // Surface missing critical config loudly at boot — the usual cause of "sign-in

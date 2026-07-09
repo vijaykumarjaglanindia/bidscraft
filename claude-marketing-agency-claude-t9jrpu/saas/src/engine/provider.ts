@@ -64,10 +64,25 @@ export function resolveProvider(): { kind: ProviderKind; configured: boolean } {
 
 let cached: { signature: string; client: Anthropic } | null = null;
 
+// Bound every Claude request so a hung upstream call can't hang a run (or, for
+// cron, a whole tick) indefinitely, and let the SDK transparently retry the
+// transient failures (429/500/network) that would otherwise lose a run. Both
+// are tunable via env for slow models / flaky links.
+function requestTimeoutMs(): number {
+  const n = Number(process.env.ANALYSIS_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : 300_000; // 5 min default
+}
+function maxRetries(): number {
+  const n = Number(process.env.ANALYSIS_MAX_RETRIES);
+  return Number.isFinite(n) && n >= 0 ? n : 2;
+}
+
 function buildClient(kind: ProviderKind): Anthropic {
+  const common = { timeout: requestTimeoutMs(), maxRetries: maxRetries() };
   if (kind === "subscription") {
     const token = subscriptionToken();
     return new Anthropic({
+      ...common,
       apiKey: null,
       authToken: token ?? "not-configured",
       // Claude subscription (OAuth) tokens require this beta header.
@@ -76,6 +91,7 @@ function buildClient(kind: ProviderKind): Anthropic {
   }
   if (kind === "replit") {
     return new Anthropic({
+      ...common,
       apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ?? "not-configured",
       baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
     });
@@ -83,7 +99,7 @@ function buildClient(kind: ProviderKind): Anthropic {
   // "api" and "none" both go through the standard key path. When the key is
   // absent the client still constructs; the first request fails with a clear
   // auth error rather than crashing the server at boot.
-  return new Anthropic(apiKey() ? {} : { apiKey: "not-configured" });
+  return new Anthropic(apiKey() ? common : { ...common, apiKey: "not-configured" });
 }
 
 // The shared Claude client for the resolved provider. Memoized, but keyed on a

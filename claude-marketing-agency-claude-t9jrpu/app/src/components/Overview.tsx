@@ -50,19 +50,27 @@ export function Overview({
   onNavigate: (key: FeatureKey) => void;
 }) {
   // Connections aren't part of the shared client load, so fetch a count here
-  // with the existing api method (no new endpoint).
+  // with the existing api method (no new endpoint). Track loading vs. failed
+  // explicitly so a broken fetch doesn't render identically to "still loading".
   const [connCount, setConnCount] = useState<number | null>(null);
+  const [connState, setConnState] = useState<"loading" | "ok" | "error">(
+    "loading",
+  );
 
   useEffect(() => {
     let alive = true;
     setConnCount(null);
+    setConnState("loading");
     api
       .connections(client.id)
       .then((c) => {
-        if (alive) setConnCount(c.length);
+        if (alive) {
+          setConnCount(c.length);
+          setConnState("ok");
+        }
       })
       .catch(() => {
-        if (alive) setConnCount(null);
+        if (alive) setConnState("error");
       });
     return () => {
       alive = false;
@@ -99,8 +107,12 @@ export function Overview({
     {
       key: "connections",
       label: "Connections",
-      value: connCount === null ? "—" : connCount,
-      sub: "linked accounts",
+      value:
+        connState === "loading" ? "…" : connState === "error" ? "!" : connCount,
+      sub:
+        connState === "error"
+          ? "couldn't load — tap to retry"
+          : "linked accounts",
     },
     {
       key: "schedules",

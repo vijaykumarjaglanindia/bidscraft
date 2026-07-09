@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "../api";
 import type { Client } from "../types";
-import { prettyJson } from "../lib/format";
 import { Card, Field, Notice, SectionHead, Spinner } from "./ui";
+import { ClientContextFields } from "./ClientContextFields";
 import styles from "./panel.module.css";
 
 export function EditClient({
@@ -17,18 +17,22 @@ export function EditClient({
   const [name, setName] = useState(client.name);
   const [website, setWebsite] = useState(client.website);
   const [configured, setConfigured] = useState(client.configured);
-  const [context, setContext] = useState(prettyJson(client.context));
+  const [context, setContext] = useState<Record<string, unknown>>(
+    client.context && typeof client.context === "object" && !Array.isArray(client.context)
+      ? (client.context as Record<string, unknown>)
+      : {},
+  );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<
     { kind: "error" | "success"; text: string } | null
   >(null);
 
-  // Re-sync the form whenever a different client is selected.
+  // Re-sync the form whenever a different client is selected. The context
+  // fields remount via `key={client.id}` below and re-emit through onChange.
   useEffect(() => {
     setName(client.name);
     setWebsite(client.website);
     setConfigured(client.configured);
-    setContext(prettyJson(client.context));
     setNotice(null);
   }, [client]);
 
@@ -55,25 +59,13 @@ export function EditClient({
     e.preventDefault();
     setNotice(null);
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(context);
-    } catch {
-      setNotice({ kind: "error", text: "Context must be valid JSON." });
-      return;
-    }
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setNotice({ kind: "error", text: "Context must be a JSON object." });
-      return;
-    }
-
     setBusy(true);
     try {
       const updated = await api.updateClient(client.id, {
         name: name.trim(),
         website: website.trim(),
         configured,
-        context: parsed,
+        context,
       });
       onUpdated(updated);
       setNotice({ kind: "success", text: "Client saved." });
@@ -157,16 +149,33 @@ export function EditClient({
             />
             configured (roles may run on schedule)
           </label>
-          <Field label="Context (JSON object)" htmlFor="ec-ctx">
-            <textarea
-              id="ec-ctx"
-              rows={14}
-              value={context}
-              onChange={(e) => setContext(e.target.value)}
-              spellCheck={false}
+          <div>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                marginBottom: 4,
+              }}
+            >
+              Business context
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--ink-faint)",
+                marginBottom: 12,
+              }}
+            >
+              The more you tell the AI here, the sharper every report and
+              recommendation becomes. Leave anything blank you're unsure of.
+            </div>
+            <ClientContextFields
+              key={client.id}
+              initial={client.context}
               disabled={busy}
+              onChange={setContext}
             />
-          </Field>
+          </div>
           <div className={styles.row}>
             <button type="submit" className="primary" disabled={busy}>
               {busy ? <Spinner /> : null}
