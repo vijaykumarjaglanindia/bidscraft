@@ -55,11 +55,19 @@ async function runRoleStream(
   role: string,
   handlers: RunStreamHandlers,
 ): Promise<RunResult> {
-  const res = await fetch(`${API_BASE}/clients/${clientId}/run/${role}/stream`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${authToken}` },
-    signal: handlers.signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/clients/${clientId}/run/${role}/stream`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${authToken}` },
+      signal: handlers.signal,
+    });
+  } catch (err) {
+    if (handlers.signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+      throw new AbortedError();
+    }
+    throw err;
+  }
   if (!res.ok || !res.body) {
     let msg = `HTTP ${res.status}`;
     try {
@@ -100,22 +108,30 @@ async function runRoleStream(
 
   // SSE frames are separated by a blank line; each frame has `event:` and
   // `data:` lines (comments beginning ':' are heartbeats — ignored).
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let sep: number;
-    while ((sep = buf.indexOf("\n\n")) !== -1) {
-      const frame = buf.slice(0, sep);
-      buf = buf.slice(sep + 2);
-      let event = "message";
-      let data = "";
-      for (const line of frame.split("\n")) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) data += line.slice(5).trim();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let sep: number;
+      while ((sep = buf.indexOf("\n\n")) !== -1) {
+        const frame = buf.slice(0, sep);
+        buf = buf.slice(sep + 2);
+        let event = "message";
+        let data = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        handleEvent(event, data);
       }
-      handleEvent(event, data);
     }
+  } catch (err) {
+    // The user cancelled (or navigated away): the reader read is aborted.
+    if (handlers.signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+      throw new AbortedError();
+    }
+    throw err;
   }
 
   if (failure) throw failure;
@@ -174,6 +190,18 @@ interface RequestOptions {
   // When true, `body` is sent as-is (e.g. FormData) and Content-Type is not
   // forced, so the browser can set the multipart boundary itself.
   raw?: boolean;
+  // Cancels the request (e.g. the user switched clients, so a stale response
+  // must not overwrite the new client's data).
+  signal?: AbortSignal;
+}
+
+// Thrown when a request is aborted via its AbortSignal. Callers can ignore it —
+// an aborted request was superseded on purpose, not a real failure.
+export class AbortedError extends Error {
+  constructor() {
+    super("aborted");
+    this.name = "AbortedError";
+  }
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
@@ -195,8 +223,13 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       method: opts.method ?? "GET",
       headers,
       body,
+      signal: opts.signal,
     });
   } catch (err) {
+    // An abort is intentional (superseded request), not a failure.
+    if (opts.signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+      throw new AbortedError();
+    }
     // Network / CORS failure never reaches the server.
     throw new ApiError(
       err instanceof Error && err.message
@@ -276,13 +309,13 @@ export const api = {
   },
 
   // ---- Reports ----
-  reports: (clientId: number) =>
-    request<ReportSummary[]>(`/clients/${clientId}/reports`),
+  reports: (clientId: number, signal?: AbortSignal) =>
+    request<ReportSummary[]>(`/clients/${clientId}/reports`, { signal }),
   report: (id: number) => request<Report>(`/reports/${id}`),
 
   // ---- Actions ----
-  actions: (clientId: number) =>
-    request<Action[]>(`/clients/${clientId}/actions`),
+  actions: (clientId: number, signal?: AbortSignal) =>
+    request<Action[]>(`/clients/${clientId}/actions`, { signal }),
   approveAction: (id: number, approvedBy: string) =>
     request<Action>(`/actions/${id}/approve`, {
       method: "POST",
@@ -294,8 +327,8 @@ export const api = {
     request<Action>(`/actions/${id}/execute`, { method: "POST" }),
 
   // ---- Schedules ----
-  schedules: (clientId: number) =>
-    request<Schedule[]>(`/clients/${clientId}/schedules`),
+  schedules: (clientId: number, signal?: AbortSignal) =>
+    request<Schedule[]>(`/clients/${clientId}/schedules`, { signal }),
   createSchedule: (
     clientId: number,
     input: { role: string; cron?: string; enabled?: boolean },

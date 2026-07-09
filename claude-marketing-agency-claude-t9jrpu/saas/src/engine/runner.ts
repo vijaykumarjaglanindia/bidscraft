@@ -116,7 +116,10 @@ function extractParamsObject(entry: string): string | undefined {
   return undefined; // unbalanced — treat as no params
 }
 
-function parseActions(report: string): Array<{
+// Exported for unit testing — this hand-rolled parser turns free-form LLM
+// output into DB writes, so its edge cases (nested params, quoted braces,
+// missing block) are covered directly in test/parse-actions.test.ts.
+export function parseActions(report: string): Array<{
   channel: string;
   action: string;
   params: Record<string, unknown>;
@@ -160,6 +163,8 @@ function parseActions(report: string): Array<{
 export interface RunHooks {
   onStatus?: (label: string) => void;
   onDelta?: (text: string) => void;
+  // Cancels the in-flight Claude request (e.g. the SSE client disconnected).
+  signal?: AbortSignal;
 }
 
 export async function runRole(role: RoleDef, clientId: number, hooks: RunHooks = {}) {
@@ -258,16 +263,21 @@ export async function runRole(role: RoleDef, clientId: number, hooks: RunHooks =
     : undefined;
 
   status(`Analyzing with ${analysisModel()}…`);
-  const stream = getClient().messages.stream({
-    model: analysisModel(),
-    max_tokens: 64000,
-    thinking: { type: "adaptive" },
-    system: RUNNER_SYSTEM,
-    messages: [
-      { role: "user", content: buildUserPrompt(role, c, allDatasets, recentReports) },
-    ],
-    ...(tools ? { tools } : {}),
-  });
+  const stream = getClient().messages.stream(
+    {
+      model: analysisModel(),
+      max_tokens: 64000,
+      thinking: { type: "adaptive" },
+      system: RUNNER_SYSTEM,
+      messages: [
+        { role: "user", content: buildUserPrompt(role, c, allDatasets, recentReports) },
+      ],
+      ...(tools ? { tools } : {}),
+    },
+    // Abort the upstream request when the caller cancels (SSE disconnect), so
+    // we stop generating — and stop being billed for — tokens no one will read.
+    hooks.signal ? { signal: hooks.signal } : undefined,
+  );
 
   // Stream the report text to the caller as it is generated. The `actions`
   // fence is stripped from what the UI shows (see the route) so only the

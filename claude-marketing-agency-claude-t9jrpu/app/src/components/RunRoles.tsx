@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { api, ApiError } from "../api";
+import { api, ApiError, AbortedError } from "../api";
 import type { Role } from "../types";
 import { Card, Notice, SectionHead, Spinner } from "./ui";
 import styles from "./panel.module.css";
@@ -91,13 +91,32 @@ export function RunRoles({
   const [live, setLive] = useState<string>("");
   const [liveRole, setLiveRole] = useState<string>("");
   const liveRef = useRef<HTMLPreElement>(null);
+  // Controls the in-flight run so the user can cancel and so we abort on unmount
+  // (no setState-after-unmount, no tokens billed for a run nobody will read).
+  const abortRef = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
 
   // Keep the live console pinned to the newest text as it grows.
   useEffect(() => {
     if (liveRef.current) liveRef.current.scrollTop = liveRef.current.scrollHeight;
   }, [live]);
 
+  // Abort any in-flight run when this view unmounts (e.g. client switch / tab).
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  function cancel() {
+    abortRef.current?.abort();
+  }
+
   async function run(role: Role) {
+    const ac = new AbortController();
+    abortRef.current = ac;
     setRunning(role.key);
     setLiveRole(role.title);
     setLive("");
@@ -107,7 +126,9 @@ export function RunRoles({
       const res = await api.runStream(clientId, role.key, {
         onStatus: (label) => setPhase(label),
         onDelta: (_t, full) => setLive(full),
+        signal: ac.signal,
       });
+      if (!mounted.current) return;
       setPhase("Complete");
       setStatus({
         kind: "success",
@@ -117,13 +138,20 @@ export function RunRoles({
       });
       onRan(res.reportId);
     } catch (err) {
+      if (!mounted.current) return;
+      if (err instanceof AbortedError) {
+        setPhase("Cancelled");
+        setStatus({ kind: "info", text: "Run cancelled." });
+        return;
+      }
       setPhase("Failed");
       setStatus({
         kind: "error",
         text: `Failed: ${err instanceof ApiError ? err.message : String(err)}`,
       });
     } finally {
-      setRunning(null);
+      if (abortRef.current === ac) abortRef.current = null;
+      if (mounted.current) setRunning(null);
     }
   }
 
@@ -222,12 +250,28 @@ export function RunRoles({
               aria-hidden="true"
             />
             <span>Live analysis{liveRole ? ` · ${liveRole}` : ""}</span>
-            <span style={{ marginLeft: "auto", color: "var(--ink-faint)" }}>
+            {/* Announce concise phase changes (not the noisy full stream). */}
+            <span
+              style={{ marginLeft: "auto", color: "var(--ink-faint)" }}
+              role="status"
+              aria-live="polite"
+            >
               {phase}
             </span>
+            {busy ? (
+              <button
+                type="button"
+                className="sm danger ghost"
+                onClick={cancel}
+                style={{ marginLeft: 4 }}
+              >
+                Stop
+              </button>
+            ) : null}
           </div>
           <pre
             ref={liveRef}
+            aria-label="Live analysis output"
             style={{
               margin: 0,
               padding: "14px 16px",
