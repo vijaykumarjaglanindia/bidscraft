@@ -167,11 +167,20 @@ export function Workspace({
           />
         );
       case "actions":
-        return <ActionsSection actions={actions} onChanged={reloadActions} />;
+        return (
+          <ActionsSection
+            actions={actions}
+            approverName={accountLabel}
+            onChanged={reloadActions}
+          />
+        );
       case "reports":
         return (
           <ReportsSection
             reports={reports}
+            actions={actions}
+            approverName={accountLabel}
+            onActionChanged={reloadActions}
             openReportId={openReportId}
             onOpen={setOpenReportId}
             onClose={() => setOpenReportId(null)}

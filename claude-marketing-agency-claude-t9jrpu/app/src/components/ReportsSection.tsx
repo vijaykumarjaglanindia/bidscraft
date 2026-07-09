@@ -1,4 +1,4 @@
-import type { ReportSummary } from "../types";
+import type { Action, ReportSummary } from "../types";
 import { formatDate } from "../lib/format";
 import { Card, SectionHead } from "./ui";
 import { ReportView } from "./ReportView";
@@ -6,11 +6,17 @@ import styles from "./panel.module.css";
 
 export function ReportsSection({
   reports,
+  actions,
+  approverName,
+  onActionChanged,
   openReportId,
   onOpen,
   onClose,
 }: {
   reports: ReportSummary[];
+  actions: Action[];
+  approverName: string;
+  onActionChanged: () => Promise<void> | void;
   openReportId: number | null;
   onOpen: (id: number) => void;
   onClose: () => void;
@@ -65,7 +71,13 @@ export function ReportsSection({
       </div>
 
       {openReportId !== null ? (
-        <ReportView reportId={openReportId} onClose={onClose} />
+        <ReportView
+          reportId={openReportId}
+          actions={actions}
+          approverName={approverName}
+          onActionChanged={onActionChanged}
+          onClose={onClose}
+        />
       ) : null}
     </Card>
   );

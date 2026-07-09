@@ -14,9 +14,12 @@ function riskClass(risk: string): string {
 
 export function ActionsSection({
   actions,
+  approverName,
   onChanged,
 }: {
   actions: Action[];
+  // Recorded as the approver when an action is approved.
+  approverName: string;
   // Called after a mutation so the parent can reload the queue.
   onChanged: () => Promise<void> | void;
 }) {
@@ -41,11 +44,12 @@ export function ActionsSection({
   }
 
   function approve(a: Action) {
-    const who = window.prompt("Your name (recorded as the approver):")?.trim();
-    if (!who) return;
     void withBusy(a.id, async () => {
-      await api.approveAction(a.id, who);
-      setNotice({ kind: "success", text: `Action #${a.id} approved by ${who}.` });
+      await api.approveAction(a.id, approverName);
+      setNotice({
+        kind: "success",
+        text: `Action #${a.id} approved by ${approverName}.`,
+      });
       await onChanged();
     });
   }
